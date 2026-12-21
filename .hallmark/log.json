@@ -1,0 +1,27 @@
+[
+ {
+  "mode": "redesign",
+  "depth": "full",
+  "scope": "page",
+  "shape": "Stage + Index",
+  "theme": "terrazzo (brand)",
+  "axes": "light/geometric-sans/warm",
+  "hero": "Stage",
+  "nav": "mark alone",
+  "footer": "sources line",
+  "imagery": "photo",
+  "photos": [
+   "commons:Dangsan_Railway_Bridge_Han_River.jpg"
+  ],
+  "entry": "madang/index.html",
+  "sections": [
+   "hero",
+   "line map",
+   "footer"
+  ],
+  "signature": "Line 2 train on Dangsan bridge beside the loop drawn by real running time",
+  "waived": [],
+  "prompt": "Line 2 boarding page for a commuter chat space",
+  "date": "2026-12-09"
+ }
+]

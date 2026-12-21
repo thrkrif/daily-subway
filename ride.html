@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="brand/logo.svg?v=3" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
+  <title>2호선: 오늘의 지하철</title>
+  <meta name="description" content="오늘의 지하철 객차 안이에요. 캐릭터로 객차 안을 걷고, 빈자리에 앉고, 옆 사람과 이야기해요.">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=name-1">
+</head>
+<body>
+  <div class="app">
+    <header class="bar">
+      <a class="bar__mark" href="./" aria-label="오늘의 지하철 첫 화면"><img src="brand/mark.svg" alt="" width="28" height="28">오늘의 지하철</a>
+      <div class="bar__space">
+        <h1 class="bar__room" id="room">2호선</h1>
+      </div>
+      <p class="bar__clock"><span>서울</span> <time id="clock">--:--</time> <span id="sky-name"></span></p>
+      <div class="bar__actions">
+        <div class="look">
+          <button class="btn btn--line look__btn" type="button" id="look-btn" aria-expanded="false" aria-controls="look-menu">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>
+            <span class="look__label">창밖 설정</span>
+          </button>
+          <div class="menu look__menu" id="look-menu" hidden>
+            <fieldset>
+              <legend>풍경</legend>
+              <label><input type="radio" name="view" value="" checked> 자동</label>
+              <label><input type="radio" name="view" value="river"> 한강 다리</label>
+              <label><input type="radio" name="view" value="ground"> 지상 고가</label>
+            </fieldset>
+            <fieldset>
+              <legend>시간대</legend>
+              <label><input type="radio" name="sky" value="" checked> 실시간</label>
+              <label><input type="radio" name="sky" value="morning"> 아침</label>
+              <label><input type="radio" name="sky" value="day"> 낮</label>
+              <label><input type="radio" name="sky" value="evening"> 노을</label>
+              <label><input type="radio" name="sky" value="night"> 밤</label>
+            </fieldset>
+            <fieldset>
+              <legend>날씨</legend>
+              <label><input type="radio" name="weather" value="" checked> 맑음</label>
+              <label><input type="radio" name="weather" value="snow"> 눈</label>
+            </fieldset>
+          </div>
+        </div>
+        <button class="btn btn--line" type="button" data-copy-link>초대 링크 복사</button>
+        <a class="btn btn--ink" href="./" data-get-off>내리기</a>
+      </div>
+    </header>
+
+    <main class="stage" id="stage" aria-label="지하철 객차 지도">
+      <canvas class="map" id="map" tabindex="0" aria-label="서울 2호선 내선순환 객차 두 칸. 창밖으로 서울 도시가, 당산철교와 잠실철교에서는 한강이 보여요. 객차 천장 화면에는 노선 안내와 광고가 나와요. 방향키로 걷고, 클릭한 곳으로 걸어가요. 의자 앞에서 Space를 누르면 앉아요." aria-describedby="hint"></canvas>
+
+      <div class="led" id="led" data-open="false">
+        <button class="led__btn" type="button" id="led-btn" aria-expanded="false" aria-controls="route">
+          <span class="led__text" role="status" aria-live="polite">
+            <span class="led__main" id="led-main">열차 정보를 불러오는 중</span>
+            <span class="led__sub" id="led-sub"></span>
+          </span>
+          <span class="led__chev" aria-hidden="true"></span>
+          <span class="visually-hidden" id="led-hint">노선 펼치기</span>
+        </button>
+        <ol class="route" id="route" aria-hidden="true" hidden></ol>
+      </div>
+
+      <div class="notices">
+        <p class="zone" id="zone" aria-live="polite"></p>
+        <p class="greet" id="greet" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="minimap" id="minimap-wrap">
+        <canvas id="minimap" width="320" height="112" aria-hidden="true"></canvas>
+      </div>
+
+      <div class="hud">
+        <p class="hud__hint" id="hint">방향키로 걷고, Space로 앉아요.</p>
+      </div>
+
+      <div class="state state--loading" id="loading">
+        <p>열차가 들어오는 중이에요.</p>
+      </div>
+      <div class="state state--error" id="error" hidden>
+        <p>이 브라우저에서는 지도를 그릴 수 없어요. 최신 Chrome, Safari, Firefox에서 다시 열어 주세요.</p>
+      </div>
+      <noscript>
+        <div class="state"><p>열차 화면은 JavaScript로 그려요. 브라우저에서 JavaScript를 켜 주세요.</p></div>
+      </noscript>
+
+      <nav class="dock" aria-label="도구">
+        <button class="tool" type="button" data-toggle="minimap" aria-pressed="true" aria-keyshortcuts="M">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>
+          <span>미니맵</span>
+        </button>
+        <button class="tool" type="button" data-toggle="panel" aria-pressed="true" aria-controls="panel" aria-keyshortcuts="P">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect width="18" height="18" x="3" y="3"/><path d="M15 3v18"/></svg>
+          <span>패널</span>
+        </button>
+        <button class="tool" type="button" data-sit aria-pressed="false" aria-keyshortcuts="Space">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 11V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v6"/><path d="M3 11h18v4H3z"/><path d="M5 15v6"/><path d="M19 15v6"/></svg>
+          <span>앉기</span>
+        </button>
+        <button class="tool" type="button" data-focus-chat aria-pressed="false" aria-keyshortcuts="Enter">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+          <span>채팅</span>
+        </button>
+        <div class="sound">
+          <button class="tool" type="button" id="sound-btn" aria-pressed="false" aria-expanded="false" aria-controls="sound-menu" aria-keyshortcuts="S">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path class="sound__wave" d="M16 9a5 5 0 0 1 0 6"/><path class="sound__wave" d="M19.364 18.364a9 9 0 0 0 0-12.728"/><path class="sound__mute" d="M22 9l-6 6"/><path class="sound__mute" d="M16 9l6 6"/></svg>
+            <span>소리</span>
+          </button>
+          <div class="sound__menu" id="sound-menu" hidden>
+            <fieldset>
+              <legend>음악</legend>
+              <label><input type="radio" name="music" value="none" checked> 없음</label>
+              <label><input type="radio" name="music" value="synth"> 잔잔한 피아노</label>
+              <label><input type="radio" name="music" value="tracks"> 피아노 연주곡</label>
+            </fieldset>
+            <p class="sound__now" id="sound-now" hidden></p>
+            <label class="sound__train"><input type="checkbox" name="train"> 열차 소리</label>
+          </div>
+        </div>
+        <a class="tool tool--off" href="./" data-get-off>
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M13 4h3a2 2 0 0 1 2 2v14"/><path d="M2 20h3"/><path d="M13 20h9"/><path d="M10 12v.01"/><path d="M13 4.562v16.157a1 1 0 0 1-1.242.97L5 20V5.562a2 2 0 0 1 1.515-1.94l4-1A2 2 0 0 1 13 4.561Z"/></svg>
+          <span>내리기</span>
+        </a>
+      </nav>
+    </main>
+
+    <aside class="panel" id="panel" aria-label="참여자와 채팅">
+      <div class="tabs" role="tablist" aria-label="패널">
+        <button type="button" role="tab" id="tab-people" aria-controls="pane-people" aria-selected="true">참여자 <span class="tabs__count" id="count">1</span></button>
+        <button type="button" role="tab" id="tab-chat" aria-controls="pane-chat" aria-selected="false" tabindex="-1">채팅</button>
+      </div>
+
+      <section class="pane" role="tabpanel" id="pane-people" aria-labelledby="tab-people">
+        <form class="me" id="me-form">
+          <label for="me-name">내 이름</label>
+          <div class="me__row">
+            <input id="me-name" name="name" type="text" maxlength="10" autocomplete="nickname" required>
+            <button class="btn btn--line" type="submit">바꾸기</button>
+          </div>
+        </form>
+        <ul class="people">
+          <li class="people__me"><span class="people__name" id="me-label">나</span><span class="people__where" id="me-zone">1호차</span></li>
+        </ul>
+        <div class="empty">
+          <h2>아직 혼자 있어요</h2>
+          <p>초대 링크를 보내면 동료가 같은 열차에 타요. 지도 속 다른 승객은 배경이에요.</p>
+          <button class="btn btn--ink" type="button" data-copy-link>초대 링크 복사</button>
+        </div>
+      </section>
+
+      <section class="pane" role="tabpanel" id="pane-chat" aria-labelledby="tab-chat" hidden>
+        <ol class="log" id="log" aria-live="polite">
+          <li class="log__empty" id="log-empty">아직 대화가 없어요. 첫 말을 건네 보세요.</li>
+        </ol>
+        <form class="say" id="say-form">
+          <label class="visually-hidden" for="say">메시지</label>
+          <div class="say__row">
+            <input id="say" name="message" type="text" maxlength="60" autocomplete="off" placeholder="메시지 입력" enterkeyhint="send">
+            <button class="btn btn--ink" type="submit">보내기</button>
+          </div>
+          <p class="say__note">서버 연결 전이라 내 화면에만 보여요. Esc를 누르면 지도로 돌아가요.</p>
+        </form>
+      </section>
+    </aside>
+  </div>
+
+  <p class="toast" id="toast" role="status" aria-live="polite"></p>
+  <div class="farewell" id="farewell" role="status" aria-live="assertive" hidden><p>근심, 걱정은<br>열차에 두고 내리세요</p></div>
+
+  <script src="lines.js?v=name-1" defer></script>
+  <script src="sound.js?v=sound-3" defer></script>
+  <script src="app.js?v=name-1" defer></script>
+</body>
+</html>

@@ -1,0 +1,261 @@
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Terrazzo (deal 2/3, seed top-down-virtual-office-space-446d·8aeebcdb·2026-12-09·r0)
+ * nav: a top bar over the map, a side panel for people and chat, a floating dock · signature: two Line 2 cars on the real inner loop, the city and the Han crossings outside in Seoul's own time of day · states: loading, empty (alone, no chat yet), error (no canvas), full · terrazzo: off-white, Pretendard for Hangul in place of Syne and Onest
+ * axes: light/geometric-sans/warm · posture: restrained · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V5 · weakest: P, a virtual office argues little by itself; the floor plan is specific (meeting room, lounge, focus desks) and the panel says plainly that you are alone and the chat is local */
+/* Hallmark · dismissed 41 · the LED strip sets its own amber inks on --led-bg; ink is only its border, never its text */
+/* Hallmark · waive 39b · button.led__btn opens to two lines (announcement and door side) · it is the car's sign itself, not a form control, and the whole sign is the hit target */
+/* Hallmark · waive 80 · the subway car, the passengers and your character are drawn on canvas as the product itself · a walkable 2D space is what this app is, there is nothing to photograph */
+@import url("./tokens.css?v=snow-2");
+@import url("./base.css");
+
+html, body { height: 100%; }
+body { overflow: clip; word-break: keep-all; letter-spacing: -0.01em; }
+
+/* --- Shell: bar on top, the map and the panel below --- */
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-rows: 56px minmax(0, 1fr); height: 100dvh; }
+.app:has(.panel[hidden]) { grid-template-columns: minmax(0, 1fr); }
+
+.bar { grid-column: 1 / -1; display: flex; align-items: center; gap: var(--space-lg); padding-inline: var(--space-md); background: var(--color-plate); border-bottom: var(--rule-bar) solid var(--color-ink); }
+.bar__mark { font-weight: 800; font-size: var(--text-lg); letter-spacing: -0.04em; text-decoration: none; }
+.bar__space { display: flex; align-items: baseline; gap: var(--space-sm); min-width: 0; padding-left: var(--space-lg); border-left: var(--rule-hair) solid var(--color-rule); }
+/* the room: the line now, a channel later (2호선 3채널), beside the name */
+.bar__room { margin: 0; font-size: var(--text-sm); font-weight: 700; letter-spacing: -0.01em; color: var(--color-accent); white-space: nowrap; max-width: none; }
+.bar__actions { display: flex; gap: var(--space-xs); margin-left: auto; }
+.bar__clock { display: flex; align-items: baseline; gap: var(--space-xs); margin: 0; font-size: var(--text-sm); color: var(--color-muted); white-space: nowrap; }
+.bar__clock time { font: 500 var(--text-sm) var(--font-outlier); color: var(--color-ink); }
+.bar__clock #sky-name { color: var(--color-ink-2); }
+/* the window's view, time of day and weather, behind one button: a phone's bar keeps room for the rest */
+.look { position: relative; display: grid; }
+.look__btn { gap: var(--space-xs); padding-inline: var(--space-sm); }
+.look__btn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.look__btn[aria-expanded="true"] { background: var(--color-accent-soft); }
+.look__menu { position: absolute; top: calc(100% + var(--space-xs)); right: 0; z-index: var(--z-dropdown); display: grid; gap: var(--space-sm); width: max-content; max-width: min(19rem, calc(100vw - 2 * var(--space-sm))); padding: var(--space-sm); background: var(--color-plate); border: var(--rule-bar) solid var(--color-ink); }
+.look__menu[hidden] { display: none; }
+.look__menu fieldset { display: flex; flex-wrap: wrap; gap: var(--space-3xs); margin: 0; padding: 0; border: 0; }
+.look__menu legend { width: 100%; padding: 0 0 var(--space-3xs); color: var(--color-muted); font-size: var(--text-xs); }
+.look__menu label { position: relative; display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--space-sm); border: 1px solid var(--color-rule); font-size: var(--text-sm); white-space: nowrap; cursor: pointer; }
+.look__menu input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+@media (hover: hover) { .look__menu label:hover { background: var(--color-paper-2); } }
+.look__menu label:has(:checked) { border-color: var(--color-ink); background: var(--color-accent-soft); font-weight: 600; box-shadow: inset 0 -2px 0 var(--color-accent); }
+.look__menu label:has(:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+
+/* --- Controls --- */
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 36px; padding: 0 var(--space-md); border: var(--rule-bar) solid var(--color-ink); border-radius: 0; background: transparent; color: var(--color-ink); font: 500 var(--text-sm)/1 var(--font-body); white-space: nowrap; text-decoration: none; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out); }
+.btn::after { content: ""; position: absolute; inset: -4px; }
+.btn { position: relative; }
+.btn--ink { background: var(--color-ink); color: var(--color-plate); }
+.btn--ink:hover { background: var(--color-ink-2); }
+.btn--line:hover { background: var(--color-paper-2); }
+.btn:active { transform: translateY(1px); }
+.btn:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+/* --- The map --- */
+.stage { position: relative; min-width: 0; min-height: 0; overflow: clip; background: var(--color-paper-2); }
+.map { display: block; width: 100%; height: 100%; cursor: pointer; touch-action: none; }
+.map:focus { outline: none; }
+.map:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; }
+
+/* The LED: one slim line by default (where to, how long); a tap opens the full announcement and the strip map */
+.led { position: absolute; top: var(--space-md); left: var(--space-md); display: grid; background: var(--led-bg); border: var(--rule-bar) solid var(--color-ink); }
+.led__btn { display: flex; align-items: center; gap: var(--space-sm); min-height: 36px; padding: var(--space-2xs) var(--space-sm); border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; outline: 2px solid transparent; outline-offset: -4px; }
+.led__btn:hover .led__chev { border-color: var(--led-ink); }
+.led__btn:active { background: color-mix(in oklab, var(--led-ink) 8%, transparent); }
+.led__btn:focus-visible { outline-color: var(--color-focus); }
+.led__text { display: flex; align-items: baseline; gap: var(--space-sm); min-width: 0; font-weight: 700; letter-spacing: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.led__main { color: var(--led-ink); font-size: var(--text-sm); }
+.led__sub { color: var(--led-dim); font-size: var(--text-xs); }
+.led__sub:empty { display: none; }
+.led__chev { flex: none; width: 7px; height: 7px; margin-left: auto; border-right: 2px solid var(--led-dim); border-bottom: 2px solid var(--led-dim); translate: 0 -25%; rotate: 45deg; }
+.led[data-open="true"] .led__text { display: grid; gap: var(--space-3xs); }
+.led[data-open="true"] .led__chev { translate: 0 25%; rotate: 225deg; }
+.led[data-open="true"] .led__btn { padding-top: var(--space-xs); }
+.led .route { margin: 0; padding: 0 var(--space-sm) var(--space-xs); }
+/* Line 2's strip map: the green line, a dot per station, the train's place marked */
+.route { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: var(--space-2xs) 0 0; padding: 0; list-style: none; width: 340px; box-sizing: content-box; }
+.route li { position: relative; padding-top: var(--space-sm); color: var(--led-dim); font-size: var(--text-xs); font-weight: 500; text-align: center; line-height: 1.25; overflow-wrap: anywhere; }
+.route li::before { content: ""; position: absolute; top: 4px; left: 0; right: 0; height: 3px; background: var(--line-2); }
+.route li::after { content: ""; position: absolute; top: 1px; left: calc(50% - 4px); width: 9px; height: 9px; border-radius: 50%; background: var(--led-bg); box-shadow: inset 0 0 0 2px var(--line-2); }
+.route .is-past { opacity: 0.6; }
+.route .is-here, .route .is-next { color: var(--line-2-ink); font-weight: 700; }
+.route .is-here::after { background: var(--line-2-ink); box-shadow: none; }
+.route .is-next::after { animation: route-blink 1.2s steps(2, jump-none) infinite; }
+.route .is-left::before { background: linear-gradient(90deg, var(--line-2) 50%, var(--line-2-ink) 50%); }
+@keyframes route-blink { 50% { background: var(--line-2-ink); } }
+/* the car notice and, under it, the word on boarding and getting off: one column centred on the map */
+.notices { position: absolute; top: var(--space-md); left: 50%; translate: -50% 0; display: grid; justify-items: center; gap: var(--space-xs); pointer-events: none; z-index: var(--z-raised); }
+.zone { margin: 0; padding: var(--space-xs) var(--space-md); background: var(--color-plate); border: var(--rule-bar) solid var(--color-ink); font-size: var(--text-sm); font-weight: 500; white-space: nowrap; opacity: 0; transition: opacity var(--dur-short) var(--ease-out); pointer-events: none; }
+.zone.is-on { opacity: 1; }
+
+.minimap { position: absolute; top: var(--space-md); right: var(--space-md); padding: var(--space-2xs); background: var(--color-plate); border: var(--rule-bar) solid var(--color-ink); }
+.minimap canvas { display: block; width: 160px; height: 56px; image-rendering: pixelated; }
+
+.hud { position: absolute; left: var(--space-md); bottom: var(--space-md); display: grid; gap: var(--space-2xs); pointer-events: none; }
+.hud p { margin: 0; padding: var(--space-2xs) var(--space-xs); background: color-mix(in oklab, var(--color-plate) 88%, transparent); font-size: var(--text-xs); }
+.hud__hint { color: var(--color-muted); }
+
+.state { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--space-lg); background: var(--color-paper-2); text-align: center; color: var(--color-ink-2); }
+.state--error p { max-width: 36ch; }
+
+/* --- The dock: the page's one card --- */
+.dock { position: absolute; left: 50%; bottom: var(--space-lg); translate: -50% 0; display: flex; gap: var(--space-2xs); padding: var(--space-2xs); background: var(--color-plate); border: var(--rule-bar) solid var(--color-ink); }
+.tool { display: grid; justify-items: center; gap: var(--space-3xs); min-width: 64px; min-height: 52px; padding: var(--space-2xs) var(--space-xs); border: 0; background: transparent; color: var(--color-ink); font-size: var(--text-xs); font-weight: 500; cursor: pointer; transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
+.tool span { white-space: nowrap; }
+.tool svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) { .tool:hover { background: var(--color-paper-2); } }
+.tool:active { background: var(--color-paper-3); }
+.tool[aria-pressed="true"] { background: var(--color-accent-soft); color: var(--color-ink); box-shadow: inset 0 -2px 0 var(--color-accent); }
+.tool[aria-pressed="true"] svg { stroke: var(--color-accent); }
+.tool:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.tool:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* --- Side panel --- */
+.panel { display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; background: var(--color-paper); border-left: var(--rule-bar) solid var(--color-ink); }
+.tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: var(--rule-hair) solid var(--color-rule); }
+.tabs button { min-height: 48px; border: 0; border-bottom: var(--rule-bar) solid transparent; background: transparent; color: var(--color-muted); font-weight: 500; cursor: pointer; transition: color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out); }
+.tabs button:hover { color: var(--color-ink); }
+.tabs button[aria-selected="true"] { color: var(--color-ink); border-bottom-color: var(--color-accent); }
+.tabs button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
+.tabs__count { font: 500 var(--text-xs) var(--font-outlier); color: var(--color-accent); }
+
+.pane { display: flex; flex-direction: column; gap: var(--space-lg); min-height: 0; padding: var(--space-md); overflow-y: auto; }
+
+.me { display: grid; gap: var(--space-xs); }
+.me label { font-size: var(--text-sm); font-weight: 500; color: var(--color-ink-2); }
+.me__row, .say__row { display: flex; gap: var(--space-xs); }
+input[type="text"] { flex: 1; min-width: 0; min-height: 36px; padding: 0 var(--space-sm); border: 1px solid var(--color-ink); border-radius: 0; background: var(--color-plate); color: var(--color-ink); outline: 2px solid transparent; outline-offset: -3px; }
+input[type="text"]::placeholder { color: var(--color-muted); }
+input[type="text"]:hover { background: var(--color-paper); }
+input[type="text"]:focus-visible { outline-color: var(--color-focus); }
+input[type="text"]:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.people { margin: 0; padding: 0; list-style: none; border-top: var(--rule-bar) solid var(--color-ink); }
+.people li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); min-height: 44px; border-bottom: var(--rule-hair) solid var(--color-rule); }
+.people__name { font-weight: 700; }
+.people__where { font-size: var(--text-sm); color: var(--color-muted); }
+
+.empty { display: grid; gap: var(--space-xs); justify-items: start; padding: var(--space-md); background: var(--color-paper-2); }
+.empty h2 { font-size: var(--text-md); letter-spacing: -0.02em; }
+.empty p { font-size: var(--text-sm); color: var(--color-ink-2); }
+.empty .btn { margin-top: var(--space-xs); }
+
+#pane-chat { justify-content: space-between; }
+.log { display: grid; align-content: start; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; }
+.log li { display: grid; gap: var(--space-3xs); }
+.log__who { font-size: var(--text-xs); font-weight: 700; }
+.log__who time { margin-left: var(--space-xs); font: 500 var(--text-xs) var(--font-outlier); color: var(--color-muted); }
+.log__text { font-size: var(--text-sm); }
+.log__empty { font-size: var(--text-sm); color: var(--color-muted); }
+.say { display: grid; gap: var(--space-xs); padding-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); }
+.say__note { font-size: var(--text-xs); color: var(--color-muted); }
+
+.toast { position: fixed; left: 50%; top: 72px; translate: -50% 0; z-index: var(--z-toast); margin: 0; padding: var(--space-xs) var(--space-md); background: var(--color-ink); color: var(--color-plate); font-size: var(--text-sm); opacity: 0; pointer-events: none; transition: opacity var(--dur-short) var(--ease-out); }
+.toast.is-on { opacity: 1; }
+/* getting off: the send-off takes the whole screen, so it reads at a glance before the page goes */
+.farewell { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; padding: var(--space-lg); background: color-mix(in oklab, var(--color-paper) 94%, transparent); opacity: 0; transition: opacity var(--dur-short) var(--ease-out); }
+.farewell.is-on { opacity: 1; }
+.farewell p { margin: 0; font-size: clamp(1.728rem, 1.1rem + 2.4vw, 2.6rem); font-weight: 800; line-height: 1.3; letter-spacing: -0.035em; text-align: center; word-break: keep-all; }
+/* sound: off until asked, a small menu of what to hear above the dock */
+.sound { position: relative; display: grid; }
+.sound .sound__mute { display: none; }
+.sound #sound-btn[aria-pressed="false"] .sound__wave { display: none; }
+.sound #sound-btn[aria-pressed="false"] .sound__mute { display: inline; }
+.sound__menu { position: absolute; bottom: calc(100% + var(--space-xs) + var(--rule-bar)); left: 50%; translate: -50% 0; display: grid; gap: var(--space-3xs); min-width: 12rem; padding: var(--space-xs); background: var(--color-plate); border: var(--rule-bar) solid var(--color-ink); }
+.sound__menu[hidden] { display: none; }
+.sound__menu fieldset { display: grid; gap: var(--space-3xs); margin: 0; padding: 0; border: 0; }
+.sound__menu legend { padding: 0 var(--space-xs) var(--space-3xs); color: var(--color-muted); font-size: var(--text-xs); }
+.sound__menu label { display: flex; align-items: center; gap: var(--space-xs); min-height: 40px; padding: 0 var(--space-xs); font-size: var(--text-sm); white-space: nowrap; cursor: pointer; }
+@media (hover: hover) { .sound__menu label:hover { background: var(--color-paper-2); } }
+.sound__menu label:has(:checked) { background: var(--color-accent-soft); font-weight: 600; }
+.sound__menu input { accent-color: var(--color-accent); margin: 0; }
+.sound__menu input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.sound__now { margin: 0; padding: 0 var(--space-xs); color: var(--color-muted); font-size: var(--text-xs); line-height: 1.45; white-space: normal; max-width: 12rem; }
+.sound__now strong { display: block; color: var(--color-ink); font-weight: 600; }
+.sound__now span { display: block; }
+.sound__train { margin-top: var(--space-3xs); border-top: 1px solid var(--color-rule); padding-top: var(--space-3xs) !important; }
+.tool--off { display: none; text-decoration: none; }
+/* a word on boarding and on getting off: larger than a toast, gone on its own */
+.greet { margin: 0; padding: var(--space-xs) var(--space-md); background: var(--color-plate); border: var(--rule-bar) solid var(--color-ink); color: var(--color-ink); font-size: var(--text-md); font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; opacity: 0; translate: 0 -4px; transition: opacity var(--dur-short) var(--ease-out), translate var(--dur-short) var(--ease-out); }
+.greet.is-on { opacity: 1; translate: 0 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .zone, .toast, .btn, .tool, .tabs button, .farewell { transition: none; }
+  .greet { transition: none; translate: 0 0; }
+  .route .is-next::after { animation: none; background: var(--line-2-ink); }
+}
+
+/* --- Narrow screens: the panel becomes a sheet under the map --- */
+@media (max-width: 60rem) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 56px minmax(0, 1fr) minmax(0, 40dvh); }
+  .panel { border-left: 0; border-top: var(--rule-bar) solid var(--color-ink); }
+  .app:has(.panel[hidden]) { grid-template-rows: 56px minmax(0, 1fr); }
+  .bar__actions > .btn--line, .bar__clock { display: none; }
+  .led { min-width: 0; left: var(--space-xs); top: var(--space-xs); }
+  .minimap { top: var(--space-xs); right: var(--space-xs); }
+  .route { width: min(300px, 70vw); }
+  .hud__hint { display: none; }
+  .dock { bottom: var(--space-md); }
+  .tool { min-width: 56px; }
+}
+@media (max-width: 40rem) {
+  /* a phone: a short sheet, and with it shut the window takes the whole height */
+  .app { grid-template-rows: 56px minmax(0, 1fr) minmax(0, 42dvh); }
+  /* chatting wants room for the log and the keyboard: the sheet grows while the chat tab is open */
+  .app:has(.panel:not([hidden]) [id="pane-chat"]:not([hidden])) { grid-template-rows: 56px minmax(0, 1fr) minmax(0, 58dvh); }
+  .app:has(.panel[hidden]) { grid-template-rows: 56px minmax(0, 1fr); }
+  .led { top: var(--space-xs); left: var(--space-xs); }
+  .led__btn { min-height: 32px; padding-inline: var(--space-xs); gap: var(--space-xs); }
+  .led__text { gap: var(--space-xs); }
+  .led__main { font-size: var(--text-xs); }
+  .notices { top: 3.5rem; gap: var(--space-2xs); }
+  .greet { padding: var(--space-2xs) var(--space-sm); font-size: var(--text-sm); }
+  .zone { padding: var(--space-2xs) var(--space-sm); font-size: var(--text-xs); }
+  /* the LED keeps to the left of the minimap, open or folded, as on a wide screen: the room for it is the stage
+     less the minimap (128px canvas, its padding and border) and three small gaps */
+  .led { max-width: calc(100% - 136px - 3 * var(--space-xs)); }
+  .led[data-open="true"] .led__text { white-space: normal; }
+  .route { width: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .route li:first-child, .route li:last-child { display: none; }
+  .led .route { padding-inline: var(--space-xs); }
+  .route li { font-size: 0.6875rem; }
+  .dock { bottom: var(--space-sm); }
+  /* the minimap tucks under the LED on the right, small enough to leave the window clear */
+  .minimap { top: var(--space-xs); right: var(--space-xs); padding: var(--space-3xs); }
+  /* with the strip map open the LED is tall and wide: the minimap and the car notice step below it */
+  .stage:has(.led[data-open="true"]) .notices { top: 8.5rem; }
+  .minimap canvas { width: 128px; height: 45px; }
+  .tool { min-height: 44px; }
+  /* a phone keeps the mark and one settings button; the station is on the LED already */
+  .bar { gap: var(--space-sm); }
+  .bar__space, .hud { display: none; }
+  .look__label { display: none; }
+  .look__btn { min-width: 44px; min-height: 40px; padding-inline: var(--space-xs); }
+  /* 내리기 moves from the bar to the dock, under the thumb */
+  .bar__actions > .btn--ink { display: none; }
+  .tool--off { display: grid; }
+  .tool { min-width: 0; padding-inline: var(--space-sm); }
+  /* the sound menu hangs from the button's right edge so it never runs off a narrow screen */
+  .sound__menu { left: auto; right: 0; translate: none; }
+}
+
+/* --- A phone on its side: too short for a sheet under the map, so the panel goes back beside it --- */
+@media (orientation: landscape) and (max-height: 32rem) {
+  .app { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 48px minmax(0, 1fr); }
+  .app:has(.panel[hidden]) { grid-template-columns: minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr); }
+  .panel { border-top: 0; border-left: var(--rule-bar) solid var(--color-ink); }
+  .dock { bottom: var(--space-xs); }
+  .tool { min-height: 44px; }
+  .led__main { font-size: var(--text-xs); }
+  .route { width: 260px; }
+}
+
+/* --- The smallest phones (320px wide): a smaller minimap leaves the LED room for whole station names --- */
+@media (max-width: 22.5rem) {
+  .minimap canvas { width: 104px; height: 36px; }
+  .led { max-width: calc(100% - 112px - 3 * var(--space-xs)); }
+  .route li { font-size: 0.625rem; letter-spacing: -0.03em; }
+}
+
+/* the mark: the train front from brand/, beside the name */
+.bar__mark { display: inline-flex; align-items: center; gap: var(--space-2xs); }
+.bar__mark img { display: block; width: 1.4em; height: 1.4em; }

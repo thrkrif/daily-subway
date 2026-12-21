@@ -1,0 +1,4 @@
+.omc/
+.hallmark/shots/
+.DS_Store
+node_modules/
