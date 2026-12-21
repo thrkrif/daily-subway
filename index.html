@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="brand/logo.svg?v=3" type="image/svg+xml">
   <link rel="apple-touch-icon" href="brand/apple-touch-icon.png">
-  <title>오늘의 지하철: 2호선 열차</title>
+  <title>오늘의 지하철: 2호선</title>
   <meta name="description" content="매일 붐비는 출퇴근길, 반복되는 하루의 무게는 여기 털어두고 내리세요. 오늘도 당신의 하루를 응원합니다.">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet">
@@ -21,7 +21,7 @@
   <main>
     <section class="hero" data-tone="line-2">
       <div class="hero__text">
-        <div class="hero__title"><span class="badge" id="line-badge" aria-hidden="true">2</span><h1 id="line-title">2호선 열차</h1></div>
+        <div class="hero__title"><span class="badge" id="line-badge" aria-hidden="true">2</span><h1 id="line-title">2호선</h1></div>
         <p class="hero__lead">매일 붐비는 출퇴근길, 반복되는 하루의 무게는 여기 털어두고 내리세요.</p>
         <p class="hero__cheer">오늘도 당신의 하루를 응원합니다.</p>
 
@@ -29,8 +29,8 @@
           <fieldset class="ticket__lines">
             <legend>노선</legend>
             <label><input type="radio" name="line" value="line2" checked><span>2호선</span></label>
-            <label><input type="radio" name="line" value="line1" disabled><span>1호선 <small>준비 중</small></span></label>
-            <label><input type="radio" name="line" value="suinbundang" disabled><span>수인분당선 <small>준비 중</small></span></label>
+            <label><input type="radio" name="line" value="line1"><span>1호선 <small>준비 중</small></span></label>
+            <label><input type="radio" name="line" value="suinbundang"><span>수인분당선 <small>준비 중</small></span></label>
           </fieldset>
 
           <fieldset class="ticket__later" disabled>
@@ -47,7 +47,7 @@
             </label>
           </fieldset>
 
-          <button class="ticket__go" type="submit">열차 타기</button>
+          <button class="ticket__go" type="submit">지하철 타기</button>
         </form>
       </div>
 
@@ -55,17 +55,23 @@
         <div class="hero__frame" data-slot="hero"><img id="line-photo" src="images/han-river-63-1280.jpg"
              srcset="images/han-river-63-960.jpg 960w, images/han-river-63-1280.jpg 1280w, images/han-river-63-1920.jpg 1920w, images/han-river-63-2560.jpg 2560w"
              sizes="(max-width: 60rem) 100vw, 60vw" width="2560" height="1250"
-             alt="맑은 날 뭉게구름 아래 한강과 63빌딩, 여의도 빌딩들"></div>
+             alt="맑은 날 뭉게구름 아래 한강과 63빌딩, 여의도 빌딩들">
+          <p class="soon" id="photo-soon" data-keep hidden><span><span id="photo-soon-line">1호선</span> 사진은 준비 중이에요</span></p></div>
       </figure>
     </section>
 
     <section class="map" aria-labelledby="map-title">
       <div class="map__head">
         <h2 id="map-title">2호선 순환선, 43개 역</h2>
-        <p>역 사이 간격은 실제 소요시간 비율로 그렸어요. 한강은 당산철교와 잠실철교로 두 번 건너요.</p>
       </div>
       <figure class="map__figure">
-        <svg id="route-map" viewBox="0 0 1000 440" role="img" aria-label="2호선 순환선 노선도. 시청, 왕십리, 잠실, 강남, 사당, 신도림, 홍대입구를 지나 한 바퀴 돌아요."></svg>
+        <svg id="route-map" data-line="line2" viewBox="0 0 1000 440" role="img" aria-label="2호선 순환선 노선도. 시청, 왕십리, 잠실, 강남, 사당, 신도림, 홍대입구를 지나 한 바퀴 돌아요."></svg>
+        <svg id="route-map-1" data-line="line1" data-title="1호선, 102개 역" viewBox="0 0 1000 620" role="img" aria-label="1호선 노선도. 연천에서 의정부, 청량리, 서울역을 지나 구로에서 인천 방면과 신창 방면으로 갈라져요. 금천구청에서 광명, 병점에서 서동탄으로 가는 지선이 있어요." hidden></svg>
+        <svg id="route-map-sb" data-line="suinbundang" data-title="수인분당선, 63개 역" viewBox="0 0 1000 440" role="img" aria-label="수인분당선 노선도. 청량리에서 왕십리, 선릉, 수서, 정자, 수원을 지나 한대앞, 오이도, 송도를 거쳐 인천까지 가요." hidden></svg>
+        <ul class="map__legend" id="map-legend">
+          <li><i class="lg-transfer"></i>갈아탈 수 있는 노선</li>
+          <li id="legend-express" hidden><i class="lg-express"></i>급행 정차역 (평일 출퇴근 시간 일부 열차, 2020년 안내판 기준)</li>
+        </ul>
       </figure>
     </section>
   </main>

@@ -30,7 +30,7 @@
   --sub-platform: oklch(90% 0.008 80); --sub-platform-tile: oklch(85% 0.01 80); --sub-safety: oklch(84% 0.15 92); --sub-psd: oklch(86% 0.03 220); --sub-psd-frame: oklch(55% 0.01 250); --sub-pillar: oklch(76% 0.01 80);
   --sub-shade: oklch(16% 0.006 60 / 0.16); --sub-light: oklch(99% 0.01 90 / 0.22);
   --led-bg: oklch(17% 0.01 60); --led-ink: oklch(80% 0.16 70); --led-dim: oklch(70% 0.09 68); --line-2: oklch(64% 0.16 150); --line-2-ink: oklch(84% 0.13 150);
-  --line-2-deep: oklch(48% 0.14 150); --line-1: oklch(40% 0.13 262); --line-sb: oklch(80% 0.16 85); --line-sb-ink: oklch(22% 0.03 85); --river: oklch(88% 0.035 228); --river-ink: oklch(48% 0.07 235);
+  --line-2-deep: oklch(48% 0.14 150); --line-1: oklch(40% 0.13 262); --line-sb: oklch(80% 0.16 85); --line-sb-ink: oklch(22% 0.03 85); --line-sb-deep: oklch(62% 0.14 80); --river: oklch(88% 0.035 228); --river-ink: oklch(48% 0.07 235);
   --avatar-skin: oklch(84% 0.06 65); --avatar-skin-shade: oklch(76% 0.07 55); --avatar-line: oklch(22% 0.02 50); --avatar-eye: oklch(20% 0.02 50); --avatar-shadow: oklch(16% 0.006 60 / 0.22);
   --avatar-hair: oklch(27% 0.03 50); --avatar-hair-hi: oklch(40% 0.04 55);
   --avatar-shirt: oklch(53% 0.15 38); --avatar-shirt-shade: oklch(44% 0.14 35);

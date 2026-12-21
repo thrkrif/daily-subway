@@ -61,7 +61,7 @@
       <div class="led" id="led" data-open="false">
         <button class="led__btn" type="button" id="led-btn" aria-expanded="false" aria-controls="route">
           <span class="led__text" role="status" aria-live="polite">
-            <span class="led__main" id="led-main">열차 정보를 불러오는 중</span>
+            <span class="led__main" id="led-main">지하철 정보를 불러오는 중</span>
             <span class="led__sub" id="led-sub"></span>
           </span>
           <span class="led__chev" aria-hidden="true"></span>
@@ -84,13 +84,13 @@
       </div>
 
       <div class="state state--loading" id="loading">
-        <p>열차가 들어오는 중이에요.</p>
+        <p>지하철이 들어오는 중이에요.</p>
       </div>
       <div class="state state--error" id="error" hidden>
         <p>이 브라우저에서는 지도를 그릴 수 없어요. 최신 Chrome, Safari, Firefox에서 다시 열어 주세요.</p>
       </div>
       <noscript>
-        <div class="state"><p>열차 화면은 JavaScript로 그려요. 브라우저에서 JavaScript를 켜 주세요.</p></div>
+        <div class="state"><p>지하철 화면은 JavaScript로 그려요. 브라우저에서 JavaScript를 켜 주세요.</p></div>
       </noscript>
 
       <nav class="dock" aria-label="도구">
@@ -123,7 +123,7 @@
               <label><input type="radio" name="music" value="tracks"> 피아노 연주곡</label>
             </fieldset>
             <p class="sound__now" id="sound-now" hidden></p>
-            <label class="sound__train"><input type="checkbox" name="train"> 열차 소리</label>
+            <label class="sound__train"><input type="checkbox" name="train"> 지하철 소리</label>
           </div>
         </div>
         <a class="tool tool--off" href="./" data-get-off>
@@ -152,7 +152,7 @@
         </ul>
         <div class="empty">
           <h2>아직 혼자 있어요</h2>
-          <p>초대 링크를 보내면 동료가 같은 열차에 타요. 지도 속 다른 승객은 배경이에요.</p>
+          <p>초대 링크를 보내면 동료가 같은 지하철에 타요. 지도 속 다른 승객은 배경이에요.</p>
           <button class="btn btn--ink" type="button" data-copy-link>초대 링크 복사</button>
         </div>
       </section>
@@ -174,7 +174,7 @@
   </div>
 
   <p class="toast" id="toast" role="status" aria-live="polite"></p>
-  <div class="farewell" id="farewell" role="status" aria-live="assertive" hidden><p>근심, 걱정은<br>열차에 두고 내리세요</p></div>
+  <div class="farewell" id="farewell" role="status" aria-live="assertive" hidden><p>근심, 걱정은<br>지하철에 두고 내리세요</p></div>
 
   <script src="lines.js?v=name-1" defer></script>
   <script src="sound.js?v=sound-3" defer></script>
