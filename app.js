@@ -744,7 +744,7 @@
   // An ad is { title, body } or { img: 'ads/file.png' } (4:1, e.g. 640x160, reads best); add to ADS to fill a slot.
   const ADS = [
     { title: '광고 자리', body: '이 화면에 광고가 들어가요' },
-    { title: '오늘의 지하철', body: '초대 링크로 동료와 같은 열차에 타요' },
+    { title: '오늘의 지하철', body: '초대 링크로 동료와 같은 지하철에 타요' },
   ];
   ADS.forEach((ad) => { if (ad.img) { ad.image = new Image(); ad.image.src = ad.img; } });
   const SLIDE_S = 6;
