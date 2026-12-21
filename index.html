@@ -65,9 +65,12 @@
         <h2 id="map-title">2호선 순환선, 43개 역</h2>
       </div>
       <figure class="map__figure">
-        <svg id="route-map" data-line="line2" viewBox="0 0 1000 440" role="img" aria-label="2호선 순환선 노선도. 시청, 왕십리, 잠실, 강남, 사당, 신도림, 홍대입구를 지나 한 바퀴 돌아요."></svg>
-        <svg id="route-map-1" data-line="line1" data-title="1호선, 102개 역" viewBox="0 0 1000 620" role="img" aria-label="1호선 노선도. 연천에서 의정부, 청량리, 서울역을 지나 구로에서 인천 방면과 신창 방면으로 갈라져요. 금천구청에서 광명, 병점에서 서동탄으로 가는 지선이 있어요." hidden></svg>
-        <svg id="route-map-sb" data-line="suinbundang" data-title="수인분당선, 63개 역" viewBox="0 0 1000 440" role="img" aria-label="수인분당선 노선도. 청량리에서 왕십리, 선릉, 수서, 정자, 수원을 지나 한대앞, 오이도, 송도를 거쳐 인천까지 가요." hidden></svg>
+        <p class="map__hint">옆으로 밀어서 모든 역을 볼 수 있어요</p>
+        <div class="map__scroll" tabindex="0" role="region" aria-label="노선도, 옆으로 밀어서 보기">
+          <svg id="route-map" data-line="line2" viewBox="0 0 1000 440" role="img" aria-label="2호선 순환선 노선도. 시청, 왕십리, 잠실, 강남, 사당, 신도림, 홍대입구를 지나 한 바퀴 돌아요."></svg>
+          <svg id="route-map-1" data-line="line1" data-title="1호선, 102개 역" viewBox="0 0 1000 620" role="img" aria-label="1호선 노선도. 연천에서 의정부, 청량리, 서울역을 지나 구로에서 인천 방면과 신창 방면으로 갈라져요. 금천구청에서 광명, 병점에서 서동탄으로 가는 지선이 있어요." hidden></svg>
+          <svg id="route-map-sb" data-line="suinbundang" data-title="수인분당선, 63개 역" viewBox="0 0 1000 440" role="img" aria-label="수인분당선 노선도. 청량리에서 왕십리, 선릉, 수서, 정자, 수원을 지나 한대앞, 오이도, 송도를 거쳐 인천까지 가요." hidden></svg>
+        </div>
         <ul class="map__legend" id="map-legend">
           <li><i class="lg-transfer"></i>갈아탈 수 있는 노선</li>
           <li id="legend-express" hidden><i class="lg-express"></i>급행 정차역 (평일 출퇴근 시간 일부 열차, 2020년 안내판 기준)</li>
