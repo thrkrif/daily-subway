@@ -6,13 +6,13 @@
 ## 로컬에서 열기
 
 ```sh
-python3 -m http.server 5173 --bind 0.0.0.0
+python3 -m http.server 5173 --bind 0.0.0.0 --directory frontend
 ```
 
 - 첫 화면: http://127.0.0.1:5173/
 - 지하철 안: http://127.0.0.1:5173/ride.html
 
-## 파일
+## 파일 (`frontend/`)
 
 - `index.html`, `board.css`, `board.js`: 첫 화면(지하철 타기, 노선도)
 - `ride.html`, `styles.css`, `app.js`: 지하철 안 (캔버스)
