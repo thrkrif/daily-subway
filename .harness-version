@@ -1,6 +1,6 @@
 # agent-harness 가 적용된 버전과 스택. install·upgrade 가 쓴다. 직접 고치지 않는다.
 # 예외: 아래에 upgrade=off 줄을 넣으면 upgrade.sh 가 이 프로젝트를 갱신하지 않는다(하네스에서 갈라져 나온 프로젝트).
-version=0.6.0
+version=0.6.1
 stack=spring-next
 source=https://github.com/thrkrif/agent-harness
 # 파일 기록 (file: 하네스가 마지막으로 넣은 내용, keep: 프로젝트 것을 유지하기로 한 파일)
@@ -29,6 +29,6 @@ file 9622985515f59a18a5a30a5b667370a08ce1b7991089d2dfa1a9e5d943624d0f docs/PLAN.
 file 01603d407ae90d2b394b367ebd7638a1cd8b29203cc603954474a22925b3524e .gitignore
 file 708de9af0d49e206173d80d57bfb1e7df8b640569ad21605bbcb8877530c7bf0 tools/flyway-check.sh
 file 803931b690814033972de74113b4caf54c33ca2d5266e5c03abea8ff0eaca7e6 tools/tests/flyway-check.sh
-file a7b8e6879100072cb216b6ef229a39ab8ed561b468ca2916bf3b9890558965ef tools/ci-changes.sh
-file 55a7f256cde3859d9d669888d4d0dfaf7d52c4e28644d51d45cb586c1b401991 tools/tests/ci-changes.sh
-file f30db2d37e37133a88a43517e9ce3ad91bd35cc39ae70f43695311af8dfb0381 docs/guides/stack-spring-next.md
+file 72b000b814f2979b9465120fdccd1d669a9efae301648194fe2b93a0bccd5ef8 tools/ci-changes.sh
+file d210730f866297bc45f8eefcf9d7c039974f4e7fffe56febc35ce02ee63e6e79 tools/tests/ci-changes.sh
+file 4fe3600f125efd2640aa02802cad77c21006ffd239f6f2b6c92e2ad0c66bd118 docs/guides/stack-spring-next.md
