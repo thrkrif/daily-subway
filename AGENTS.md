@@ -1,4 +1,4 @@
-# AGENTS.md — <프로젝트 이름>
+# AGENTS.md — 오늘의 지하철
 
 AI 에이전트(Claude Code, Codex 등)와 사람 모두가 따르는 프로젝트 규칙의 **입구**. 세부 내용은 9장 문서 지도를 따라 필요한 문서만 읽는다.
 
@@ -112,15 +112,16 @@ AI 에이전트(Claude Code, Codex 등)와 사람 모두가 따르는 프로젝�
 - **병합된 마이그레이션은 수정하지 않는다.** 변경은 새 버전 파일로 추가한다. 스키마 생성·변경은 마이그레이션 도구로만 한다.
 <!-- harness:end -->
 
-# 2부. <프로젝트 이름> 전용
+# 2부. 오늘의 지하철 전용
 
 ## 8. 프로젝트
 
-<누구를 위해 무엇을 하는 서비스인지 한두 문장>
+출퇴근길에 지하철을 탄 사람이 화면 속 객차를 걸어 다니며, 같은 노선에 탄 사람들과 실시간으로 하루를 나누는 웹 서비스다.
 
 | 영역 | 경로 | 기술 |
 |---|---|---|
-| <영역> | `<경로>/` | <언어·프레임워크·DB> |
+| 백엔드 | `backend/` (아직 없음) | Java, Spring Boot, PostgreSQL |
+| 프론트 | `frontend/` (지금은 바닐라 JS 시안, Next.js 로 옮길 예정) | TypeScript, Next.js |
 | 문서 | `docs/` | 9장 |
 | 보안 훅·CI | `.claude/`, `.githooks/`, `tools/`, `.github/` | 5장 |
 
@@ -140,10 +141,10 @@ AI 에이전트(Claude Code, Codex 등)와 사람 모두가 따르는 프로젝�
 
 | 1부 항목 | 이 프로젝트 |
 |---|---|
-| 커밋 scope (3장) | <예: `api` `web` `docs` `tools`> |
-| 운영용 훅으로 되돌리는 작업 (4장) | PLAN 5장의 H-<번호> |
-| 병합 보류: DB 스키마·마이그레이션 (4장) | <마이그레이션 도구와 위치> |
-| 병합 보류: 모듈 간 계약 (4장) | <모듈 경계 규칙, 공개 인터페이스, 오류 형식의 원본 위치> |
+| 커밋 scope (3장) | `api`(백엔드) `web`(프론트) `prd` `arch` `plan` `docs` `tools` `infra`(Docker·Caddy·배포) |
+| 운영용 훅으로 되돌리는 작업 (4장) | PLAN 5장의 H-2 |
+| 병합 보류: DB 스키마·마이그레이션 (4장) | Flyway, `backend/src/main/resources/db/migration/` |
+| 병합 보류: 모듈 간 계약 (4장) | 모듈 경계는 [ARCHITECTURE](docs/ARCHITECTURE.md) 3장, 오류 응답·WebSocket 메시지 형식은 [API](docs/API.md) |
 | 사용 버전의 원본 (7장) | [ADR-0001](docs/adr/0001-tech-stack.md) |
 
 ## 11. 코드 컨벤션
