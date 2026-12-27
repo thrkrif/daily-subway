@@ -1,0 +1,34 @@
+# agent-harness 가 적용된 버전과 스택. install·upgrade 가 쓴다. 직접 고치지 않는다.
+# 예외: 아래에 upgrade=off 줄을 넣으면 upgrade.sh 가 이 프로젝트를 갱신하지 않는다(하네스에서 갈라져 나온 프로젝트).
+version=0.6.1
+stack=spring-next
+source=https://github.com/thrkrif/agent-harness
+# 파일 기록 (file: 하네스가 마지막으로 넣은 내용, keep: 프로젝트 것을 유지하기로 한 파일)
+file bd7166c5d9f248f3042962c29a64872855bc4a553e8d7fad6fb8ead4ae3b4612 tools/hooks-src/_lib.sh
+file ff7a1493f901f47ae72d3c66aacb17806c112e3d71289d2eb864f0f6270f3db8 tools/hooks-src/guard-bash.sh
+file 49029cb5c9d443cc8d52690fa9f75eff44e505cb4b9d25e4ec3d5c9d4c0abe62 tools/hooks-src/guard-files.sh
+file f6ee90c0f270bdc68d270d9c8759746499024087b01708c6235556677533f890 tools/hooks-src/run-guard.sh
+file df3e69e5bf1401b5a2ae3739a8d77404873c6c7aebb4c48d64ad976dae899409 tools/hooks-src/settings.template.json
+file e796be2d1754ce90e7b9ad7ad7e2066cf32eed0b86161f9e87ff104c1e3cf05a tools/hooks-src/tests/run.sh
+file 4f3efcc588141c39c5262a1c47e67c0f46eb250d3918f3030f17d24dfcfa3f33 tools/hooks-ctl.sh
+file 5514b34ec30137f3522317585a97e35d9ce6df992480609c1ffe71ca5fb35144 tools/git-policy.sh
+file eb34ae92ba07f63ae9dac1767d2839ce10c013f474231212d51bad21f9576187 tools/setup-git-hooks.sh
+file bb77e00c36a44bb1fd6b1106d00eb18b0b37fd6aa3648dcd4b09df4c687aa9a8 tools/tests/git-policy.sh
+file 185c3cac31f163c3fea7d2bbe749f5f8f9bea4204d0ed902b45d8ef545d97736 .githooks/commit-msg
+file 6fa86bc39650c99e782e1946da1bcea5495c0e9636bd0357bfd01b0bbd21ba2c .githooks/pre-commit
+file 319200b885f5173e73e74bba0136db70a4e672cb3d17fc7b11d723281ee1a2fb .githooks/pre-push
+file 6fed520dda879d99f71d27510f956f5987215c333152f84d45f59d5756084610 tools/docs-check.sh
+file e8b93d2f163ab73e072c2b6290d270fd6b23826ae2c5b08051703cbda5f9ede2 tools/tests/docs-check.sh
+file 0a25bacff4469a9c8e6f0ef439d6cfd4aa64a2f61c46a959601befba4aa00bec .github/pull_request_template.md
+file 7710fba683cb03bdde46aef39494648a308c6aa9be02ad1fea028b56de293193 .github/workflows/ci.yml
+file 1c76326ca3bc9971f949ea3779797c290d31aed7011f7cd50479975e1130c9ba AGENTS.md
+file cfb1215d14e510f26a2d1af58c98e1cbbc5d75bd6598cae1997ab2fee92d85b9 docs/guides/agent-hooks.md
+file 4335654100014cf884927466b8d8cbe4a41d32eb39f2b83cfeff0cdae8863694 docs/guides/workflow.md
+file 9106d30b54117d583dcb54e70f5327c0238adad890815b2f5e2a32a5ee16adf9 docs/README.md
+file 9622985515f59a18a5a30a5b667370a08ce1b7991089d2dfa1a9e5d943624d0f docs/PLAN.md
+file 01603d407ae90d2b394b367ebd7638a1cd8b29203cc603954474a22925b3524e .gitignore
+file 708de9af0d49e206173d80d57bfb1e7df8b640569ad21605bbcb8877530c7bf0 tools/flyway-check.sh
+file 803931b690814033972de74113b4caf54c33ca2d5266e5c03abea8ff0eaca7e6 tools/tests/flyway-check.sh
+file 72b000b814f2979b9465120fdccd1d669a9efae301648194fe2b93a0bccd5ef8 tools/ci-changes.sh
+file d210730f866297bc45f8eefcf9d7c039974f4e7fffe56febc35ce02ee63e6e79 tools/tests/ci-changes.sh
+file 4fe3600f125efd2640aa02802cad77c21006ffd239f6f2b6c92e2ad0c66bd118 docs/guides/stack-spring-next.md
