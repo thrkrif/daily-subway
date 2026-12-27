@@ -1,5 +1,5 @@
 ---
-status: draft
+status: confirmed
 version: "0.1"
 ---
 
