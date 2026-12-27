@@ -2,3 +2,6 @@
 .hallmark/shots/
 .DS_Store
 node_modules/
+
+# harness:begin
+# harness:end
