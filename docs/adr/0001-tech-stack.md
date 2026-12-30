@@ -1,7 +1,7 @@
 ---
 status: draft
 based_on:
-  - docs/PRD.md@0.1
+  - docs/PRD.md@0.2
 ---
 
 # ADR-0001: 기술 스택
@@ -23,6 +23,7 @@ ADR 은 번호로 쌓고 고치지 않는다. 결정을 바꾸면 새 ADR 을 �
 | DB | PostgreSQL | 18 |
 | 마이그레이션 | Flyway | Spring Boot 가 관리하는 버전 |
 | 프론트 | Next.js(App Router, 정적 내보내기), TypeScript | 16 |
+| 객차 3D | Three.js([ADR-0004](0004-3d-car.md)) | 0.187 |
 | Node.js (빌드·개발용) | Node.js | 24 |
 | 프록시·정적 파일·HTTPS | Caddy | 2 |
 | 실행 | Docker Compose, 서버 한 대 | - |
@@ -31,12 +32,12 @@ ADR 은 번호로 쌓고 고치지 않는다. 결정을 바꾸면 새 ADR 을 �
 
 누가 정했나:
 
-- **사람**: Spring Boot, Next.js, PostgreSQL 18, 서버 한 대 + Docker
+- **사람**: Spring Boot, Next.js, 객차 3D, PostgreSQL 18, 서버 한 대 + Docker
 - **에이전트**(이 문서를 확정할 때 함께 확인한다): Java 21 과 Node 24(하네스 CI 값과 같게), Spring Boot 4.2(2026-12 기준 최신 계열), JPA, 정적 내보내기, Caddy
 
 ### Next.js 를 지금 쓰는 이유
 
-SSR 때문이 아니다. 지하철 안은 캔버스라 브라우저에서 그리고, 첫 화면은 정적이다. 글·댓글을 만들 때 React 구조가 필요해 어차피 옮겨야 하므로, 화면이 셋뿐인 지금 옮기는 편이 싸다.
+SSR 때문이 아니다. 지하철 안은 3D 화면이라 브라우저에서 그리고, 첫 화면은 정적이다. 글·댓글을 만들 때 React 구조가 필요해 어차피 옮겨야 하므로, 화면이 셋뿐인 지금 옮기는 편이 싸다.
 
 ### 정적 내보내기(`output: 'export'`)를 쓰는 이유
 
@@ -45,7 +46,7 @@ SSR 때문이 아니다. 지하철 안은 캔버스라 브라우저에서 그리
 ## 결과와 영향
 
 - 정적 내보내기에서는 Next.js 의 rewrites, headers, cookies, Server Actions, 기본 이미지 최적화를 쓸 수 없다. 화면과 API 를 한 출처로 묶는 일은 Caddy 가 맡고, 사진은 시안처럼 크기별 파일과 `srcset` 을 쓴다.
-- 시안을 Next.js 로 옮기는 작업이 실시간 기능보다 먼저 필요하다. 캔버스 코드는 React 로 다시 짜지 않고 모듈로 옮긴다([ARCHITECTURE](../ARCHITECTURE.md) 4.4).
+- 시안을 Next.js 로 옮기는 작업이 실시간 기능보다 먼저 필요하다. 객차는 시안의 2D 캔버스를 옮기지 않고 3D 로 새로 만든다([ADR-0004](0004-3d-car.md)).
 - `frontend/package.json` 이 생기는 PR 부터 CI 의 `frontend` job 이 돈다.
 
 ## 버린 대안
