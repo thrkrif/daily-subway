@@ -1,5 +1,5 @@
 ---
-status: draft
+status: confirmed
 based_on:
   - docs/PRD.md@0.2
 ---
