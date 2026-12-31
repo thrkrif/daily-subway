@@ -2,6 +2,7 @@ package com.dailysubway.room.live;
 
 import com.dailysubway.room.ChatLine;
 import com.dailysubway.room.live.ServerMessage.Chat;
+import com.dailysubway.room.live.ServerMessage.ChatCleared;
 import com.dailysubway.room.live.ServerMessage.Joined;
 import com.dailysubway.room.live.ServerMessage.Left;
 import com.dailysubway.room.live.ServerMessage.Moves;
@@ -114,6 +115,10 @@ final class Room {
     synchronized void say(long memberId, ChatLine chat) {
         String speaker = ridersOf(memberId).stream().map(Rider::id).findFirst().orElse(null);
         broadcast(Chat.of(chat, speaker));
+    }
+
+    synchronized void clearChat() {
+        broadcast(new ChatCleared());
     }
 
     /** 연결이 끊겼다. 다시 올 수 있으므로 잠시 남겨 둔다(PRD P-10). */
