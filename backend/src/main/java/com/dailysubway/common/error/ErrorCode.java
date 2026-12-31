@@ -8,7 +8,10 @@ public enum ErrorCode {
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다"),
     CSRF_INVALID(HttpStatus.FORBIDDEN, "요청을 확인할 수 없습니다"),
     NAME_REQUIRED(HttpStatus.FORBIDDEN, "이름을 먼저 정해야 합니다"),
+    CHAT_SUSPENDED(HttpStatus.FORBIDDEN, "채팅이 정지되었습니다"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다"),
+    NOT_IN_ROOM(HttpStatus.CONFLICT, "지하철에 타고 있지 않습니다"),
+    CHAT_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "채팅을 너무 자주 보냈습니다"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다");
 
     private final HttpStatus status;

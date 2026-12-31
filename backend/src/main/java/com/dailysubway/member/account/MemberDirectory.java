@@ -7,7 +7,12 @@ import com.dailysubway.member.MemberProfile;
 import com.dailysubway.member.MemberRenamed;
 import com.dailysubway.member.Members;
 import java.time.Clock;
+import java.util.Collection;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +46,13 @@ class MemberDirectory implements Members {
             throw new ApiException(ErrorCode.NAME_REQUIRED);
         }
         return profile;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, UUID> publicIds(Collection<Long> memberIds) {
+        return members.findAllById(Set.copyOf(memberIds)).stream()
+                .collect(Collectors.toMap(Member::id, Member::publicId));
     }
 
     @Transactional

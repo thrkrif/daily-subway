@@ -56,7 +56,7 @@ class SecurityConfiguration {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/ws", "/actuator/health").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/me").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/me", "/api/v1/rooms/*/messages").permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(login -> login
                         .authorizedClientRepository(new DiscardedTokens())

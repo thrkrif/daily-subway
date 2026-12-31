@@ -54,6 +54,11 @@ subway:
     login-duration: 30d   # PRD P-13
   member:
     name-max-length: 10   # PRD P-02
+  chat:
+    max-length: 60          # PRD P-03
+    limit-count: 5          # PRD P-07
+    limit-window: 10s
+    day-starts-at: "04:00"  # PRD P-04. 서울 시각
 
 management:
   endpoints:

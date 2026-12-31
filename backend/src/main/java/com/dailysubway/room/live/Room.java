@@ -1,5 +1,7 @@
 package com.dailysubway.room.live;
 
+import com.dailysubway.room.ChatLine;
+import com.dailysubway.room.live.ServerMessage.Chat;
 import com.dailysubway.room.live.ServerMessage.Joined;
 import com.dailysubway.room.live.ServerMessage.Left;
 import com.dailysubway.room.live.ServerMessage.Moves;
@@ -102,6 +104,16 @@ final class Room {
             rider.passenger = rider.passenger.renamed(publicId, name);
             broadcast(new Renamed(rider.id(), publicId, name));
         });
+    }
+
+    synchronized boolean isAboard(long memberId) {
+        return !ridersOf(memberId).isEmpty();
+    }
+
+    /** 회원이 보낸 채팅을 모두에게 전한다. */
+    synchronized void say(long memberId, ChatLine chat) {
+        String speaker = ridersOf(memberId).stream().map(Rider::id).findFirst().orElse(null);
+        broadcast(Chat.of(chat, speaker));
     }
 
     /** 연결이 끊겼다. 다시 올 수 있으므로 잠시 남겨 둔다(PRD P-10). */

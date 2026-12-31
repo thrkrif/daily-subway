@@ -19,19 +19,22 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ResponseEntity<Object> handleApiException(ApiException ex, WebRequest request) {
-        return respond(ex, ex.code(), request);
+        ProblemDetail body = problemOf(ex.code());
+        ex.details().forEach(body::setProperty);
+        return handleExceptionInternal(ex, body, ex.headers(), ex.code().status(), request);
     }
 
     @ExceptionHandler
     ResponseEntity<Object> handleUnexpected(Exception ex, WebRequest request) {
         log.error("처리하지 못한 오류", ex);
-        return respond(ex, ErrorCode.INTERNAL_ERROR, request);
+        ErrorCode code = ErrorCode.INTERNAL_ERROR;
+        return handleExceptionInternal(ex, problemOf(code), new HttpHeaders(), code.status(), request);
     }
 
-    private ResponseEntity<Object> respond(Exception ex, ErrorCode code, WebRequest request) {
+    private static ProblemDetail problemOf(ErrorCode code) {
         ProblemDetail body = ProblemDetail.forStatus(code.status());
         apply(body, code);
-        return handleExceptionInternal(ex, body, new HttpHeaders(), code.status(), request);
+        return body;
     }
 
     /** Spring MVC 가 스스로 만든 오류에도 코드를 붙인다. 표에 없는 것(405, 415 등)은 코드 없이 보낸다. */
