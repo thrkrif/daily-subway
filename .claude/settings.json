@@ -69,5 +69,10 @@
         "registry.npmjs.org"
       ]
     }
+  },
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
   }
 }
