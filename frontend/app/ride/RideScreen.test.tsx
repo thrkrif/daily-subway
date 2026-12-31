@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { ApiError } from "@/api/request";
 import type { EngineOptions } from "@/car/engine";
 import type { LiveOptions, LiveStatus } from "@/live/connection";
 import type { ServerMessage } from "@/live/messages";
@@ -12,6 +13,8 @@ const sound = vi.hoisted(() => ({ play: vi.fn(), ride: vi.fn(), fadeOut: vi.fn()
 vi.mock("./sound/sound", async (original) => ({ ...(await original<typeof import("./sound/sound")>()), createSound: () => sound }));
 const member = vi.hoisted(() => ({ loadMe: vi.fn(), saveName: vi.fn(), logout: vi.fn() }));
 vi.mock("@/api/me", () => member);
+const chat = vi.hoisted(() => ({ loadChat: vi.fn(), sendChat: vi.fn() }));
+vi.mock("@/api/chat", () => chat);
 const live = vi.hoisted(() => ({ options: null as unknown, send: vi.fn(), leave: vi.fn() }));
 vi.mock("@/live/connection", () => ({
   connectRoom: (options: unknown) => {
@@ -47,6 +50,8 @@ beforeEach(() => {
   live.options = null;
   sessionStorage.clear();
   member.loadMe.mockReturnValue(new Promise(() => {}));
+  chat.loadChat.mockReset().mockResolvedValue({ items: [], nextBefore: null });
+  chat.sendChat.mockReset();
 });
 
 test("3D 를 쓸 수 없는 브라우저에는 안내를 보여 준다", () => {
@@ -399,6 +404,97 @@ describe("함께 타기", () => {
 
     expect(member.saveName).toHaveBeenCalledWith("깬 너구리");
     expect(await screen.findByText("이름을 바꿨어요")).toBeTruthy();
+  });
+
+  describe("채팅", () => {
+    const line = (content: string, publicId = "p1") => ({ id: content.length, publicId, name: "졸린 너구리", content, sentAt: "2026-12-31T00:10:00Z" });
+    const loggedIn = () => member.loadMe.mockResolvedValue({ publicId: "p", name: "깬 너구리", chatSuspendedUntil: null });
+    const openChat = async () => {
+      openOn(false);
+      welcome("1111");
+      click(screen.getByRole("tab", { name: "채팅" }));
+      return screen.findByRole("textbox", { name: "메시지" });
+    };
+    const send = async (text: string) => {
+      const input = await openChat();
+      fireEvent.change(input, { target: { value: text } });
+      fireEvent.submit(input);
+      return input as HTMLInputElement;
+    };
+
+    test("받은 채팅은 글자 그대로 채팅 칸과 말풍선에 보이고, 말풍선은 4초 뒤에 사라진다", async () => {
+      loggedIn();
+      await openChat();
+      vi.useFakeTimers();
+
+      receive({ type: "chat", passengerId: "1111", ...line("<b>안녕</b>") });
+
+      // 채팅 칸, 말풍선, 스크린리더가 읽는 칸
+      expect(screen.getAllByText(/<b>안녕<\/b>/)).toHaveLength(3);
+      expect(screen.getByRole("log", { name: "새 채팅" }).textContent).toBe("졸린 너구리: <b>안녕</b>");
+      act(() => vi.advanceTimersByTime(4000));
+      vi.useRealTimers();
+      expect(screen.getAllByText(/<b>안녕<\/b>/)).toHaveLength(2);
+    });
+
+    test("내가 보낸 채팅은 스크린리더가 다시 읽지 않는다", async () => {
+      loggedIn();
+      await openChat();
+
+      receive({ type: "chat", passengerId: "me", ...line("안녕", "p") });
+
+      expect(screen.getByRole("log", { name: "새 채팅" }).textContent).toBe("");
+      expect(screen.getByText(/깬 너구리|졸린 너구리 \(나\)/)).toBeTruthy();
+    });
+
+    test("비회원이 입력칸 자리를 누르면 로그인 안내가 나온다", async () => {
+      member.loadMe.mockResolvedValue(null);
+      openOn(false);
+      click(tool("채팅"));
+
+      click(await screen.findByRole("button", { name: "로그인하고 채팅하기" }));
+
+      expect(within(screen.getByRole("dialog")).getByRole("link", { name: "카카오 로그인" })).toBeTruthy();
+    });
+
+    test("보내면 입력칸이 비고, 60자를 넘으면 보내지 않는다", async () => {
+      loggedIn();
+      chat.sendChat.mockResolvedValue(line("안녕", "p"));
+      const input = await send("안녕");
+      await screen.findByText("안녕");
+      expect(chat.sendChat).toHaveBeenCalledWith("line2", "안녕");
+      expect(input.value).toBe("");
+
+      fireEvent.change(input, { target: { value: "가".repeat(61) } });
+      fireEvent.submit(input);
+      expect(screen.getByText("60자까지 보낼 수 있어요 (지금 61자)")).toBeTruthy();
+      expect(chat.sendChat).toHaveBeenCalledTimes(1);
+    });
+
+    test.each([
+      [new ApiError(403, "CHAT_SUSPENDED", { until: "2027-01-07T00:00:00Z" }), "1월 7일 오전 9:00까지 채팅할 수 없어요"],
+      [new ApiError(429, "CHAT_RATE_LIMITED", {}, 3), "조금 천천히요. 3초 뒤에 보낼 수 있어요"],
+      [new ApiError(409, "NOT_IN_ROOM"), "지하철에 다시 연결하고 있어요. 잠시 뒤에 보내 주세요"],
+      [new ApiError(400, "VALIDATION_FAILED"), "쓸 수 없는 글자가 들어 있어요"],
+      [new TypeError("끊김"), "보내지 못했어요. 잠시 뒤에 다시 보내 주세요"],
+    ])("거절된 까닭을 보이고 쓰던 글은 남긴다: %s", async (error, text) => {
+      loggedIn();
+      chat.sendChat.mockRejectedValue(error);
+
+      const input = await send("안녕");
+
+      expect(await screen.findByText(text)).toBeTruthy();
+      expect(input.value).toBe("안녕");
+    });
+
+    test("다시 연결하거나 하루가 끝나면 채팅을 새로 읽는다", async () => {
+      loggedIn();
+      await openChat();
+      welcome("1111");
+      receive({ type: "chatCleared" });
+
+      expect(chat.loadChat).toHaveBeenCalledTimes(3);
+    });
   });
 
   test("없는 방이면 첫 화면으로 보낸다", () => {

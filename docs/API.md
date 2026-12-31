@@ -162,7 +162,7 @@ API 가 없는 기능: FR-0303(지난 채팅 지우기)은 서버가 정해진 �
 | `seatTaken` | `seat` | `sit` 이 거절됨. 다른 사람이 먼저 앉았다 |
 | `renamed` | `passengerId`, `publicId`, `name` | 이름을 바꿨거나, 탄 채로 처음 이름을 정했다. 처음 정하면 비회원 이름과 `null` 이던 `publicId` 가 함께 바뀐다 |
 | `chat` | 4장의 채팅 한 건 + `passengerId` | 새 채팅. 보낸 사람도 받는다. `passengerId` 의 캐릭터 위에 말풍선을 띄운다. 그사이 내렸으면 `null` 이다 |
-| `chatCleared` | - | 하루가 끝나 채팅을 지웠다(PRD P-04). 화면도 비운다 |
+| `chatCleared` | - | 하루가 끝나 지난 채팅을 지웠다(PRD P-04). 화면은 오늘 채팅을 다시 읽는다 |
 | `pong` | - | `ping` 의 답 |
 
 승객 한 명:

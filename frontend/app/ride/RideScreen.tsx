@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
+import type { ChatLine } from "@/api/chat";
 import { createCabin, type Cabin } from "@/car/cabin";
 import { canDraw3d, createCarEngine, type CarEngine, type Measure, type Quality } from "@/car/engine";
 import { DEFAULT_CHOICE, type OutsideChoice } from "@/car/outside/choice";
@@ -11,13 +13,16 @@ import { line2 } from "@/lines/lines";
 import { LoginDialog } from "../_member/LoginDialog";
 import { rememberRoom } from "../_member/returning";
 import { useMe } from "../_member/useMe";
+import { ChatPane } from "./chat/ChatPane";
+import { useBubbles } from "./chat/useBubbles";
+import { useChat } from "./chat/useChat";
 import { Choice } from "./Choice";
 import { Dock } from "./Dock";
 import { MenuButton } from "./MenuButton";
 import { Minimap } from "./Minimap";
 import { MyName } from "./MyName";
-import { NameTags } from "./NameTags";
 import { OutsideChoices } from "./OutsideChoices";
+import { Overheads } from "./Overheads";
 import { Panel, type PanelTab } from "./Panel";
 import styles from "./ride.module.css";
 import { RideEnded } from "./RideEnded";
@@ -112,8 +117,19 @@ function Ride() {
     return () => newEngine.dispose();
   }, [clock, crowd, showCarNotice, showToast, sound]);
 
+  const chat = useChat(ROOM);
+  const { refresh, hear } = chat;
+  const { bubbles, say } = useBubbles();
+  const chatInput = useRef<HTMLInputElement>(null);
+  const onChat = useCallback((line: ChatLine, passengerId: string | null) => {
+    hear(line);
+    if (passengerId) say(passengerId, line.content);
+  }, [hear, say]);
+
   // 객차를 만든 뒤에 타야 하므로 위의 효과보다 아래에 둔다
-  const { status, myName, people, leave } = useRoom({ room: ROOM, alone: crowd !== null, cabin, clock });
+  const { status, myId, myName, people, leave } = useRoom({
+    room: ROOM, alone: crowd !== null, cabin, clock, onAboard: refresh, onChat, onChatCleared: refresh,
+  });
 
   useEffect(() => cabin.current?.setNpcCount(crowd ?? npcCount), [crowd, npcCount]);
   useEffect(() => engine.current?.setView(atWindow ? "window" : view), [view, atWindow]);
@@ -163,6 +179,8 @@ function Ride() {
     showToast("이름을 바꿨어요");
   }
 
+  const askLogin = () => setLoginOpen(true);
+
   /** 로그인하러 다른 사이트로 떠난다. 다녀오면 이 방으로 돌아온다(API 2장) */
   function startLogin() {
     rememberRoom(ROOM);
@@ -196,8 +214,17 @@ function Ride() {
 
   const chatOpen = panelOpen && tab === "chat";
   function toggleChat() {
-    setTab("chat");
-    setPanelOpen(!chatOpen);
+    flushSync(() => {
+      setTab("chat");
+      setPanelOpen(!chatOpen);
+    });
+    // 휴대폰에서는 자판이 화면을 가리므로 입력칸을 누를 때까지 기다린다
+    if (matchMedia("(pointer: fine)").matches) chatInput.current?.focus();
+  }
+
+  /** 채팅을 쓰다가 Esc 를 누르면 객차로 돌아가 다시 걷는다 */
+  function leaveChat(e: ReactKeyboardEvent) {
+    if (e.code === "Escape" && e.target === chatInput.current) canvas.current?.focus({ preventScroll: true });
   }
 
   const settings = (
@@ -233,7 +260,7 @@ function Ride() {
   );
 
   return (
-    <div className={styles.app} data-panel={panelOpen || undefined}>
+    <div className={styles.app} data-panel={panelOpen || undefined} onKeyDown={leaveChat}>
       <RideHeader lineName={line2.name} settings={settings} onInvite={copyInvite} onGetOff={getOff} />
 
       <main className={styles.stage}>
@@ -248,7 +275,7 @@ function Ride() {
         <p id="hint" className={styles.hint}>{atWindow ? "좌우 방향키로 창문을 옮기고, Esc로 돌아가요." : "방향키로 걷고, Space로 앉아요."}</p>
         <p role="status" className="visually-hidden">{atWindow ? "창밖을 보고 있어요." : ""}</p>
         <p role="status" className="visually-hidden">{sitting === null ? "" : sitting ? "자리에 앉았어요." : "자리에서 일어났어요."}</p>
-        <NameTags engine={engine} people={people} />
+        <Overheads {...{ engine, myId, people, bubbles }} />
         <StationGuide clock={clock} />
         <div className={styles.notices}>
           <p role="status" className={styles.offline}>{status === "reconnecting" && !leaving ? "연결이 끊겨 다시 연결하고 있어요" : ""}</p>
@@ -280,7 +307,18 @@ function Ride() {
         </Dock>
       </main>
 
-      {panelOpen && <Panel tab={tab} onTabChange={setTab} carNumber={carNumber} myName={myName} people={people} me={<MyName me={me} onRename={saveMyName} onLogin={() => setLoginOpen(true)} />} onInvite={copyInvite} />}
+      {panelOpen && (
+        <Panel
+          {...{ tab, carNumber, myName, people }}
+          onTabChange={setTab}
+          onInvite={copyInvite}
+          me={<MyName me={me} onRename={saveMyName} onLogin={askLogin} />}
+          chat={<ChatPane chat={chat} me={me} input={chatInput} onRename={saveMyName} onLogin={askLogin} />}
+        />
+      )}
+      <ol role="log" aria-label="새 채팅" className="visually-hidden">
+        {chat.heard.map(({ id, publicId, name, content }) => publicId !== me?.publicId && <li key={id}>{name}: {content}</li>)}
+      </ol>
       {loginOpen && <LoginDialog onStart={startLogin} onClose={() => setLoginOpen(false)} />}
       <p role="status" className={styles.toast} data-on={toast.on || undefined}>{toast.text}</p>
       {(status === "takenOver" || status === "full") && <RideEnded reason={status} onHome={() => router.push("/")} />}
