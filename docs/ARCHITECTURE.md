@@ -7,6 +7,7 @@ covers:
   - backend/src/main/java/com/dailysubway/common/**
   - backend/src/test/java/com/dailysubway/architecture/**
   - compose.yaml
+  - infra/Caddyfile
   - frontend/eslint.config.mjs
   - frontend/next.config.ts
   - frontend/car/trainClock.ts
@@ -42,7 +43,7 @@ Caddy ── /                      → Next.js 가 내보낸 정적 파일
 
 - 화면, API, WebSocket 이 **같은 출처**다. 쿠키와 CSRF, WebSocket 출처 검사가 단순해진다.
 - 로컬 개발에서도 Caddy 를 앞에 두어 같은 출처로 만든다. 정적 내보내기에서는 Next.js 의 rewrites 를 쓸 수 없기 때문이다([ADR-0001](adr/0001-tech-stack.md)).
-- 정확한 경로는 [API](API.md) 가 원본이다.
+- 정확한 경로는 [API](API.md) 가 원본이다. Caddy 는 그 밖의 서버 경로(상태 확인 등)를 밖에 내보내지 않는다.
 
 ## 3. 모듈과 패키지 경계
 

@@ -3,6 +3,17 @@
 출퇴근길 지하철 한 칸을 걸어 다니며 같은 지하철에 탄 사람들과 하루를 나누는 웹 서비스예요.
 내릴 때는 근심, 걱정을 지하철에 두고 내려요.
 
+## 한 번에 띄우기
+
+Docker 만 있으면 돼요.
+
+```sh
+docker compose up -d --build --wait   # http://localhost:8000
+docker compose down                   # 끄기 (DB 내용은 남음)
+```
+
+화면과 API 가 같은 주소로 열려요. 코드를 고치면 첫 명령을 다시 실행해요.
+
 ## 프론트 (`frontend/`)
 
 Node.js 24 가 필요해요.

@@ -122,6 +122,7 @@ AI 에이전트(Claude Code, Codex 등)와 사람 모두가 따르는 프로젝�
 |---|---|---|
 | 백엔드 | `backend/` | Java, Spring Boot, PostgreSQL |
 | 프론트 | `frontend/` (옮기기 전 시안은 `frontend/reference/`) | TypeScript, Next.js |
+| 실행 구성 | `compose.yaml`, `infra/` | Docker Compose, Caddy |
 | 문서 | `docs/` | 9장 |
 | 보안 훅·CI | `.claude/`, `.githooks/`, `tools/`, `.github/` | 5장 |
 
