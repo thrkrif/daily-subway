@@ -50,6 +50,13 @@ export const seats: readonly Seat[] = CAR_TILES.flatMap((car) =>
   ),
 );
 
+/** 의자 높이의 그 자리에 있는 자리 번호 */
+export function seatAt(x: number, z: number): number | null {
+  if (Math.abs(z) < POLE_Z || Math.abs(z) > HALF_WIDTH + 0.3) return null;
+  const index = seats.findIndex((seat) => seat.side === Math.sign(z) && Math.abs(seat.x - x) <= TILE / 2);
+  return index < 0 ? null : index;
+}
+
 export type Room = { from: number; to: number; halfWidth: number };
 
 const cars: Room[] = CAR_TILES.map((car) => ({ from: toWorldX(car + 1), to: toWorldX(car + 28), halfWidth: HALF_WIDTH }));
