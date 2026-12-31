@@ -552,14 +552,14 @@ describe("함께 타기", () => {
       expect(document.activeElement).toBe(screen.getByRole("region", { name: "오늘 채팅" }));
       receive({ ...said, id: 8, content: "또 나쁜 말" });
       expect(screen.queryAllByText(/나쁜 말/)).toEqual([]);
-      expect(ids()).toEqual(["me", "2222"]);
+      await waitFor(() => expect(ids()).toEqual(["me", "2222"]));
 
       click(screen.getByRole("tab", { name: "참여자 2" }));
       click(screen.getByRole("button", { name: "토끼 차단 풀기" }));
 
       expect(await screen.findByText("토끼님의 차단을 풀었어요")).toBeTruthy();
       expect(moderation.unblock).toHaveBeenCalledWith("p1");
-      expect(ids()).toEqual(["me", "1111", "2222"]);
+      await waitFor(() => expect(ids()).toEqual(["me", "1111", "2222"]));
       expect(screen.queryByRole("heading", { name: "차단한 사람" })).toBeNull();
       click(screen.getByRole("tab", { name: "채팅" }));
       expect(within(screen.getByRole("tabpanel")).getByText("또 나쁜 말")).toBeTruthy();
