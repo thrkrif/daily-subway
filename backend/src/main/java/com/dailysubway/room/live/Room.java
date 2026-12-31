@@ -99,6 +99,17 @@ final class Room {
         connection.close(reason);
     }
 
+    /** 회원을 내린다. 연결이 끊겨 기다리던 자리도 비운다. */
+    synchronized void expelMember(long memberId, CloseReason reason) {
+        ridersOf(memberId).forEach(rider -> {
+            if (rider.connection != null) {
+                connected.remove(rider.connection);
+                rider.connection.close(reason);
+            }
+            remove(rider);
+        });
+    }
+
     /** 타고 있는 회원이 이름을 정하거나 바꿨다. */
     synchronized void rename(long memberId, String publicId, String name) {
         ridersOf(memberId).forEach(rider -> {
@@ -186,13 +197,7 @@ final class Room {
         if (who.memberId() == null) {
             return;
         }
-        ridersOf(who.memberId()).forEach(rider -> {
-            if (rider.connection != null) {
-                connected.remove(rider.connection);
-                rider.connection.close(CloseReason.TAKEN_OVER);
-            }
-            remove(rider);
-        });
+        expelMember(who.memberId(), CloseReason.TAKEN_OVER);
     }
 
     private List<Rider> ridersOf(long memberId) {
