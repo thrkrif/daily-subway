@@ -8,28 +8,27 @@ import type { Spot } from "./floor";
 import { seatSpot } from "./layout";
 import { createLight } from "./light";
 import { createOutside } from "./outside/outside";
-import { PALETTES, phaseAt, type Phase } from "./outside/phase";
+import { DEFAULT_CHOICE, isDark, type OutsideChoice } from "./outside/choice";
+import { phaseAt, type Phase } from "./outside/phase";
 import { createRailway } from "./outside/railway";
-import { createRide, type RideState, type Scenery } from "./outside/ride";
+import { createRide, type RideState } from "./outside/ride";
+import { paletteFor } from "./outside/weather";
 import { createPassengers } from "./passengers";
 import { createServerClock, type ServerClock } from "./serverClock";
 import { SIGN_FONT } from "./sign";
 import { createTrainClock, MAX_SPEED, type TrainState } from "./trainClock";
 import { createOrbit, cutawayPose, drag, followPose, hiddenWalls, zoom, type Orbit, type Point, type Pose, type ViewMode } from "./view";
+import { createWindowFilm } from "./windowFilm";
 
 /** 화질. "light" 는 해상도를 낮추고 그림자를 뺀다 */
 export type Quality = "high" | "light";
-
-/** 창밖의 시간대. "auto" 는 지금 서울의 시간대 */
-export type TimeOfDay = "auto" | Phase;
 
 export type Measure = { fps: number; triangles: number; calls: number };
 
 export type CarEngine = {
   setView(view: ViewMode): void;
   setQuality(quality: Quality): void;
-  setTimeOfDay(timeOfDay: TimeOfDay): void;
-  setScenery(scenery: Scenery): void;
+  setOutside(choice: OutsideChoice): void;
   dispose(): void;
 };
 
@@ -66,7 +65,8 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const body = createCarBody(lit);
+  const windowFilm = createWindowFilm();
+  const body = createCarBody(lit, windowFilm.material);
   const passengers = createPassengers(lit);
   const light = createLight();
   const myMark = createMark(0.27, 0.32, "#2fa85a");
@@ -74,7 +74,7 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
   const trainClock = createTrainClock(line);
   const railway = createRailway(line, trainClock);
   const ride = createRide(railway);
-  const outside = createOutside({ line, clock: trainClock, railway, lit, doorTravel: DOOR_TRAVEL });
+  const outside = createOutside({ line, clock: trainClock, railway, doorTravel: DOOR_TRAVEL });
   scene.add(outside.group, body.group, passengers.group, light.group, myMark, goalMark);
 
   const orbits: Record<ViewMode, Orbit> = { cutaway: createOrbit("cutaway"), follow: createOrbit("follow") };
@@ -87,8 +87,9 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
   let change: { from: Pose; progress: number } | null = null;
   let lean = 0;
   let lastSpeed: number | null = null;
-  let timeOfDay: TimeOfDay = "auto";
-  let phase: Phase | null = null;
+  let outsideChoice = DEFAULT_CHOICE;
+  /** 지금 칠해 둔 시간대와 날씨 */
+  let painted = "";
 
   const raycaster = new THREE.Raycaster();
   const stopControls = watchControls(canvas, {
@@ -168,20 +169,34 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     lastSpeed = speed;
     lean = mix(lean, -acceleration * 0.09, ease(3, dt));
     body.swingStraps(time, lean, still ? 0 : speed / MAX_SPEED);
+    if (!still) windowFilm.update(speed, dt);
   }
 
-  function setPhase(next: Phase) {
-    if (next === phase) return;
-    phase = next;
-    const palette = PALETTES[next];
-    outside.setPhase(next);
+  let dark = false;
+  /** 시간대나 날씨가 바뀌었으면 색을 다시 칠한다 */
+  function paint(phase: Phase) {
+    const { weather } = outsideChoice;
+    if (painted === phase + weather) return;
+    painted = phase + weather;
+    dark = isDark(phase);
+    const palette = paletteFor(phase, weather);
+    outside.setPalette(phase, palette);
     light.setPalette(palette);
     body.setGlass(palette.glass);
+    windowFilm.set(palette.falling);
     fog.color.set(palette.sky.low);
+    fog.near = palette.fog.near;
+    fog.far = palette.fog.far;
   }
 
   function moveOutside(state: RideState, nextStation: number, time: number, dt: number) {
-    outside.update(state, nextStation, { camera, view, time: reducedMotion.matches ? 0 : time, dt, pixelRatio: renderer.getPixelRatio() });
+    const still = reducedMotion.matches;
+    const flash = outside.update(state, nextStation, dark ? outsideChoice.event : "none", {
+      camera, view, time: still ? 0 : time, dt, still,
+      pixelRatio: renderer.getPixelRatio(),
+      pixelsPerUnit: canvas.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)),
+    });
+    light.setFlash(flash && flash.color);
     light.setSunlight(outside.sunlight(state), dt);
   }
 
@@ -193,7 +208,7 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     last = now;
     const epoch = clock.now();
     const train = trainClock.at(epoch);
-    setPhase(timeOfDay === "auto" ? phaseAt(epoch) : timeOfDay);
+    paint(outsideChoice.timeOfDay === "auto" ? phaseAt(epoch) : outsideChoice.timeOfDay);
     const state = ride.at(train, dt, reducedMotion.matches);
     // 한강 풍경을 골라도 역 안내는 실제 열차를 따른다(PRD FR-0205)
     body.setGuide(guideText(train, line.stations));
@@ -239,13 +254,13 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     setQuality(quality) {
       renderer.setPixelRatio(Math.min(devicePixelRatio, quality === "high" ? 2 : 1.25));
       light.castShadow(quality === "high");
-      outside.setReflection(quality === "high");
+      outside.setHighQuality(quality === "high");
       resize();
     },
-    setTimeOfDay(next) {
-      timeOfDay = next;
+    setOutside(next) {
+      if (next.scenery !== outsideChoice.scenery) ride.setScenery(next.scenery);
+      outsideChoice = next;
     },
-    setScenery: ride.setScenery,
     dispose() {
       disposed = true;
       renderer.setAnimationLoop(null);

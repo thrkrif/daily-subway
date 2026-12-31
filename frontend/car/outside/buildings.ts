@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { hash } from "../random";
+import type { createCover } from "./cover";
 import type { Phase } from "./phase";
 import { KINDS, type Kind } from "./town";
 
@@ -148,9 +149,9 @@ function createWallMaterial(cell: number): THREE.MeshBasicMaterial {
 }
 
 /** 가까운 건물과 먼 건물의 벽. 먼 쪽은 창문을 크게 그려 아른거리지 않게 한다 */
-export function createWalls(facades: ReturnType<typeof createFacades>) {
-  const near = KINDS.map(() => createWallMaterial(1.15));
-  const far = KINDS.map(() => createWallMaterial(1.7));
+export function createWalls(facades: ReturnType<typeof createFacades>, cover: ReturnType<typeof createCover>) {
+  const near = KINDS.map(() => cover.apply(createWallMaterial(1.15)));
+  const far = KINDS.map(() => cover.apply(createWallMaterial(1.7)));
 
   return {
     near,

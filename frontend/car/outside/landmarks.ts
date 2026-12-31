@@ -2,20 +2,21 @@ import * as THREE from "three";
 import type { createFacades } from "./buildings";
 import { landmarkAt, NAMSAN_GAP, NAMSAN_X, namsanShare, type Landmark } from "./landmark";
 import { BRIDGE_LENGTH, build63, buildDuckBoats, buildFerry, buildLotteTower, buildNamsan, buildOlympicBridge, buildSeogangBridge, buildSeoulTower, buildYeouido, type LandmarkShape } from "./landmarkShapes";
-import type { Palette, Phase } from "./phase";
+import type { Phase } from "./phase";
 import type { Railway } from "./railway";
 import type { RideState } from "./ride";
 import { WATER } from "./shapes";
 import { LAND } from "./town";
+import type { createCover } from "./cover";
+import type { Palette } from "./weather";
 
 /** `railway.rivers` 의 차례 */
 const DANGSAN = 0, JAMSIL = 1;
 
 /** 이름난 건물과 산, 다리, 배 */
-export function createLandmarks(railway: Railway, materials: { structure: THREE.Material; glow: THREE.Material }, facades: ReturnType<typeof createFacades>) {
-  const tower = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const hill = new THREE.MeshBasicMaterial({ vertexColors: true });
-  const gold = new THREE.MeshBasicMaterial({ vertexColors: true });
+export function createLandmarks(railway: Railway, materials: { structure: THREE.Material; glow: THREE.Material }, facades: ReturnType<typeof createFacades>, cover: ReturnType<typeof createCover>) {
+  const outdoor = () => cover.apply(new THREE.MeshBasicMaterial({ vertexColors: true }));
+  const tower = outdoor(), hill = outdoor(), gold = outdoor();
   const placed: { mesh: THREE.InstancedMesh; landmark: Landmark; floats: boolean }[] = [];
 
   function add(geometry: THREE.BufferGeometry, material: THREE.Material, z: number, landmark: Landmark, floats = false) {

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { merge } from "../parts";
 import { hash } from "../random";
 import type { ViewMode } from "../view";
-import type { Palette } from "./phase";
+import type { Palette } from "./weather";
 
 const RADIANS = Math.PI / 180;
 /** 해와 달이 뜨는 방향. 객차의 먼 쪽 창에서 조금 왼쪽이다 */
@@ -130,7 +130,18 @@ function createClouds() {
   return { mesh, material };
 }
 
-export type SkyFrame = { camera: THREE.PerspectiveCamera; view: ViewMode; time: number; dt: number; pixelRatio: number };
+/** 한 화면을 그릴 때 창밖에 필요한 것 */
+export type SkyFrame = {
+  camera: THREE.PerspectiveCamera;
+  view: ViewMode;
+  /** "동작 줄이기" 설정이면 멈춰 있다 */
+  time: number;
+  dt: number;
+  still: boolean;
+  pixelRatio: number;
+  /** 거리 1 앞에 있는 길이 1 이 화면에서 차지하는 픽셀. 점의 크기를 정할 때 쓴다 */
+  pixelsPerUnit: number;
+};
 
 /** 하늘, 해와 달, 별, 구름. 아무리 달려도 가까워지지 않게 카메라를 따라다닌다 */
 export function createSky() {
@@ -159,6 +170,7 @@ export function createSky() {
       dome.uniforms.low.value.set(next.sky.low);
       dome.uniforms.glow.value.set(next.sky.glow);
       dome.uniforms.power.value = next.sky.glowPower;
+      disc.visible = next.disc.visible;
       halo.uniforms.color.value.set(next.sky.glow);
       halo.uniforms.strength.value = next.disc.halo;
       discMaterial.color.set(next.disc.color);

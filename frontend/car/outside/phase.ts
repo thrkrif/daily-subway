@@ -13,11 +13,11 @@ export function phaseAt(epochMillis: number): Phase {
   return "night";
 }
 
-/** 시간대마다 다른 색과 밝기. 값은 시험판을 따른다 */
-export type Palette = {
+/** 맑은 날 시간대마다의 색과 밝기. 값은 시험판을 따른다. 날씨는 `paletteFor` 가 더한다 */
+export type BasePalette = {
   sky: { top: string; low: string; glow: string; glowPower: number };
   /** 해나 달. `height` 는 떠 있는 높이의 비율 */
-  disc: { color: string; size: number; height: number; halo: number };
+  disc: { color: string; size: number; height: number; halo: number; visible: boolean };
   clouds: { color: string; opacity: number };
   /** `glint` 는 해나 달이 비친 빛의 세기 */
   water: { deep: string; glint: number };
@@ -36,10 +36,10 @@ export type Palette = {
   glass: number;
 };
 
-export const PALETTES: Record<Phase, Palette> = {
+export const PALETTES: Record<Phase, BasePalette> = {
   morning: {
     sky: { top: "#7fb6e2", low: "#fbe3c4", glow: "#ffd79a", glowPower: 0.35 },
-    disc: { color: "#fff0c4", size: 12, height: 0.8, halo: 0.32 },
+    disc: { color: "#fff0c4", size: 12, height: 0.8, halo: 0.32, visible: true },
     clouds: { color: "#fff3e6", opacity: 0.94 },
     water: { deep: "#4c7d9b", glint: 1.1 }, land: "#a9b0a2",
     building: { near: "#f3ece6", far: "#c3ccd8" },
@@ -50,7 +50,7 @@ export const PALETTES: Record<Phase, Palette> = {
   },
   day: {
     sky: { top: "#3f94dd", low: "#d3eaf6", glow: "#fff2c0", glowPower: 0.35 },
-    disc: { color: "#fffdf0", size: 10, height: 1, halo: 0.32 },
+    disc: { color: "#fffdf0", size: 10, height: 1, halo: 0.32, visible: true },
     clouds: { color: "#ffffff", opacity: 0.94 },
     water: { deep: "#2b6d9c", glint: 1 }, land: "#96a58f",
     building: { near: "#ffffff", far: "#c4d5e2" },
@@ -61,7 +61,7 @@ export const PALETTES: Record<Phase, Palette> = {
   },
   evening: {
     sky: { top: "#5f4a78", low: "#ffb069", glow: "#ff8a4a", glowPower: 1.1 },
-    disc: { color: "#ffe2a4", size: 16, height: 0.62, halo: 0.6 },
+    disc: { color: "#ffe2a4", size: 16, height: 0.62, halo: 0.6, visible: true },
     clouds: { color: "#ff9f86", opacity: 0.94 },
     water: { deep: "#4d3f5e", glint: 1.5 }, land: "#57443f",
     building: { near: "#ffffff", far: "#c79a92" },
@@ -72,7 +72,7 @@ export const PALETTES: Record<Phase, Palette> = {
   },
   night: {
     sky: { top: "#070d1f", low: "#2a3a66", glow: "#9fb4e8", glowPower: 0.35 },
-    disc: { color: "#fbf6e2", size: 9, height: 0.95, halo: 0.42 },
+    disc: { color: "#fbf6e2", size: 9, height: 0.95, halo: 0.42, visible: true },
     clouds: { color: "#33426c", opacity: 0.55 },
     water: { deep: "#0b1630", glint: 0.75 }, land: "#141c2b",
     building: { near: "#ffffff", far: "#8d99c2" },
