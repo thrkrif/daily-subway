@@ -13,7 +13,7 @@ export type Rider = Spot & { readonly id: string; readonly facing: number; reado
 
 /** 객차에 탄 모두의 움직임. 그림은 그리지 않는다 */
 export type Cabin = {
-  /** 첫 승객이 나다. 타거나 내린 사람이 있을 때만 새 배열로 바뀐다 */
+  /** 보이는 승객. 첫 승객이 나다. 타거나 내리거나 숨긴 사람이 있을 때만 새 배열로 바뀐다 */
   readonly figures: readonly [Figure, ...Figure[]];
   /** 내가 앉은 자리 */
   readonly seat: number | null;
@@ -27,6 +27,8 @@ export type Cabin = {
   /** 처음 보는 승객이면 태우고, 있으면 그 자리로 걷게 한다 */
   placeRider(rider: Rider): void;
   removeRider(id: string): void;
+  /** 이 승객들은 `figures` 에서 뺀다. 앉은 자리는 그대로 차지한다 */
+  hideRiders(ids: ReadonlySet<string>): void;
   /** 다른 승객이 먼저 앉아 서버가 거절했다 */
   refuseSeat(seat: number): void;
   sitAt(seat: number): void;
@@ -55,6 +57,7 @@ export function createCabin({ npcCount, onSeatChange, onSeatTaken, onCarChange, 
   let me = createWalker({ id: "me", look: MY_LOOK, x: toWorldX(13), z: toWorldZ(9), facing: 0.5, seat: null });
   let npcs: NpcWalker[] = [];
   let riders: Follower[] = [];
+  let hidden: ReadonlySet<string> = new Set();
   let figures: readonly [Figure, ...Figure[]] = [me.figure];
   let reportedSeat: number | null = null;
   let reportedCar = carNumberAt(me.figure.x);
@@ -64,7 +67,7 @@ export function createCabin({ npcCount, onSeatChange, onSeatTaken, onCarChange, 
     roams: npc.seat === null && i % 2 === 0,
     wait: random() * 5,
   });
-  const list = () => (figures = [me.figure, ...riders.map(({ figure }) => figure), ...npcs.map(({ walker }) => walker.figure)]);
+  const list = () => (figures = [me.figure, ...riders.map(({ figure }) => figure).filter(({ id }) => !hidden.has(id)), ...npcs.map(({ walker }) => walker.figure)]);
   const isTaken = (seat: number) => riders.some((rider) => rider.seat === seat);
 
   function setNpcCount(count: number) {
@@ -134,6 +137,10 @@ export function createCabin({ npcCount, onSeatChange, onSeatTaken, onCarChange, 
     placeRider,
     removeRider(id) {
       riders = riders.filter(({ figure }) => figure.id !== id);
+      list();
+    },
+    hideRiders(ids) {
+      hidden = ids;
       list();
     },
     refuseSeat(seat) {
