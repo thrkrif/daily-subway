@@ -1,0 +1,34 @@
+# 운영용. compose.yaml 위에 덮어쓴다. 쓰는 법은 docs/guides/deploy.md
+services:
+  web:
+    restart: unless-stopped
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?서비스 주소를 환경변수에 넣어 주세요}
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy:/data   # 인증서. 잃으면 다시 발급받아야 한다
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "443"]   # 80 은 HTTPS 로 넘기기만 한다
+    logging: &logging
+      driver: json-file
+      options: { max-size: 10m, max-file: "3" }
+
+  api:
+    restart: unless-stopped
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?DB 비밀번호를 환경변수에 넣어 주세요}
+    logging: *logging
+
+  db:
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB 비밀번호를 환경변수에 넣어 주세요}
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+    ports: !reset []
+    logging: *logging
+
+volumes:
+  caddy:

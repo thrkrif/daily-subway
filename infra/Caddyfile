@@ -3,7 +3,8 @@
 	admin off
 }
 
-:80 {
+# 운영에서는 도메인을 넣는다. 그러면 Caddy 가 HTTPS 를 켜고 인증서를 받는다
+{$SITE_ADDRESS::80} {
 	encode
 
 	@api path /api/* /ws /oauth2/* /login/oauth2/*

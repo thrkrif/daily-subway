@@ -196,6 +196,7 @@ Caddy ── /                      → Next.js 가 내보낸 정적 파일
 
 - 서버 한 대에서 Docker Compose 로 Caddy, Spring Boot, PostgreSQL 을 띄운다.
 - 앱은 한 개만 띄운다([ADR-0002](adr/0002-realtime-room.md)). 배포하는 동안 잠깐 끊기고, 화면이 자동으로 다시 연결한다. 한꺼번에 몰리지 않게 다시 연결하는 간격을 조금씩 다르게 한다. 간격은 0.5초에서 시작해 실패할 때마다 두 배가 되고, 15초를 넘지 않는다.
+- 로컬은 `compose.yaml` 만 쓰고, 운영은 그 위에 `compose.prod.yaml` 을 덮어쓴다. 운영에서는 HTTPS 를 켜고, DB 에 비밀번호를 두고 포트를 닫는다. 올리기, 되돌리기, 백업은 [배포 안내](guides/deploy.md)를 따른다. 백업에는 채팅과 세션의 내용을 담지 않는다.
 - Caddy 는 설정을 다시 읽을 때 WebSocket 을 끊으므로, 설정 변경도 배포로 본다.
 - 관리자 조치(FR-0403)는 사람이 DB 에서 실행한다. 실행할 SQL 과 순서는 [신고 처리 안내](guides/moderation.md)에 있고, 테스트가 그 SQL 을 그대로 실행한다.
 
