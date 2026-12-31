@@ -2,15 +2,18 @@ import * as THREE from "three";
 import type { LoopLine } from "@/lines/lines";
 import { SIDES } from "../layout";
 import { hash } from "../random";
-import type { TrainClock, TrainState } from "../trainClock";
-import { createWalls } from "./buildings";
+import type { TrainClock } from "../trainClock";
+import { createFacades, createWalls } from "./buildings";
+import { createLandmarks } from "./landmarks";
 import { PALETTES, type Phase } from "./phase";
 import { createPlatforms } from "./platform";
-import { createRailway } from "./railway";
-import { buildBlocks, buildFarShore, buildLand, buildRailPost, buildRooftop, buildTree, buildViaduct, WATER } from "./shapes";
+import type { Railway } from "./railway";
+import type { RideState } from "./ride";
+import { buildBlocks, buildFarShore, buildLand, buildRailPost, buildRooftop, buildShoreLamp, buildTree, buildViaduct } from "./shapes";
 import { createSky, type SkyFrame } from "./sky";
 import { createStrip, type StripOptions } from "./strip";
-import { buildingAt, KINDS, LAND, ROWS, TREE_LINES, treeAt } from "./town";
+import { buildingAt, KINDS, LAND, ROWS, shoreTreeAt, TREE_LINES, treeAt, type Tree } from "./town";
+import { createReflection, createWater } from "./water";
 
 const colors = (codes: string[]) => codes.map((code) => new THREE.Color(code));
 const LEAF_COLORS = colors(["#7fa673", "#93b27c", "#6d9670", "#a3b57a"]);
@@ -20,49 +23,73 @@ const WALL_COLORS = [
   colors(["#ffffff", "#d9efff", "#cfe3ea", "#e6e4ff"]),
   colors(["#d9a88c", "#e9d3b4", "#c98f78", "#e4dcd0", "#c7b9a8"]),
 ];
+const FAR_SHARE = 0.13;
+/** 강 한가운데에서 이보다 멀면 강이 보이지 않아 그리지 않는다 */
+const RIVER_REACH = 1000;
+
 const pick = <T>(list: readonly T[], random: number) => list[Math.floor(random * list.length)];
 
-export type OutsideOptions = { line: LoopLine; clock: TrainClock; lit: THREE.Material; doorTravel: number };
+export type OutsideOptions = { line: LoopLine; clock: TrainClock; railway: Railway; lit: THREE.Material; doorTravel: number };
+
+/** 강물에 비치거나, 한강 풍경에서 감출 것을 구분해 적은 칸 */
+type SceneStrip = StripOptions & { onLand?: boolean; mirrored?: boolean };
 
 /** 창밖 풍경. 선로 위 위치만으로 정해지므로 같은 방 승객은 같은 풍경을 본다(ARCHITECTURE 4.5) */
-export function createOutside({ line, clock, lit, doorTravel }: OutsideOptions) {
-  const railway = createRailway(line, clock);
+export function createOutside({ line, clock, railway, lit, doorTravel }: OutsideOptions) {
   const group = new THREE.Group();
   const plain = () => new THREE.MeshBasicMaterial({ vertexColors: true });
   const structure = plain(), leaf = plain(), ground = plain();
-  const water = new THREE.MeshBasicMaterial();
-  const walls = createWalls();
+  /** 해가 지면 켜지는 불빛 */
+  const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const facades = createFacades();
+  const walls = createWalls(facades);
   const sky = createSky();
+  const water = createWater(sky.toSun);
+  const reflection = createReflection();
+  const landmarks = createLandmarks(railway, { structure, glow }, facades);
   const platforms = createPlatforms(lit, line.stations);
 
-  const river = new THREE.Mesh(new THREE.PlaneGeometry(1200, 400).rotateX(-Math.PI / 2), water);
-  river.position.y = WATER;
-  group.add(sky.group, platforms.group, river, new THREE.Mesh(buildViaduct(), structure), new THREE.Mesh(buildFarShore(), structure));
+  const farShore = new THREE.Mesh(buildFarShore(), structure);
+  const strips = describeStrips().map(({ onLand = false, mirrored = false, ...options }) => ({ ...createStrip(railway.length, options), onLand, mirrored }));
+  reflection.add(farShore, ...strips.filter((strip) => strip.mirrored).map((strip) => strip.mesh), ...landmarks.meshes);
+  group.add(sky.group, platforms.group, water.mesh, reflection.group, new THREE.Mesh(buildViaduct(), structure), farShore);
+  group.add(...strips.map((strip) => strip.mesh), ...landmarks.meshes);
+  let reflects = true;
 
-  const strips = createStrips().map((options) => createStrip(railway.length, options));
-  group.add(...strips.map((strip) => strip.mesh));
-
-  function createStrips(): StripOptions[] {
+  function describeStrips(): SceneStrip[] {
     const blocks = buildBlocks(), tree = buildTree(), rooftop = buildRooftop(), post = buildRailPost();
-    const land: StripOptions = {
-      geometry: buildLand(), material: ground, gap: 30, range: 270,
+    const planted = ({ x, z, size, tone }: Tree) => ({ x, y: LAND, z, scale: [size, size, size] as const, color: pick(LEAF_COLORS, tone) });
+    const land: SceneStrip = {
+      onLand: true, geometry: buildLand(), material: ground, gap: 30, range: 270,
       place: (_, track) => (railway.isRiver(track) ? null : { x: 0, y: LAND, z: 0, scale: [30.5, 1, 1] }),
     };
-    const perSide = SIDES.flatMap((side): StripOptions[] => [
+    const shore: SceneStrip[] = [
+      {
+        mirrored: true, geometry: tree, material: leaf, gap: 5.5, range: 280, share: FAR_SHARE,
+        place(index) {
+          const at = shoreTreeAt(index);
+          return at && planted(at);
+        },
+      },
+      { mirrored: true, geometry: buildShoreLamp(), material: glow, gap: 8, range: 280, share: FAR_SHARE, place: () => ({ x: 0, y: LAND + 4.2, z: -152.8, scale: [1, 1, 1] }) },
+    ];
+    const perSide = SIDES.flatMap((side): SceneStrip[] => [
       { geometry: post, material: structure, gap: 3, range: 60, place: () => ({ x: 0, y: -1.6, z: side * 4.3, scale: [1, 1, 1] }) },
-      ...([0, 1] as const).map((lineIndex): StripOptions => ({
-        geometry: tree, material: leaf, gap: TREE_LINES[lineIndex].gap, range: 90,
+      ...([0, 1] as const).map((lineIndex): SceneStrip => ({
+        onLand: true, geometry: tree, material: leaf, gap: TREE_LINES[lineIndex].gap, range: 90,
         place(index, track) {
           const at = railway.isRiver(track) ? null : treeAt(lineIndex, side, index);
-          return at && { x: at.x, y: LAND, z: at.z, scale: [at.size, at.size, at.size], color: pick(LEAF_COLORS, at.tone) };
+          return at && planted(at);
         },
       })),
-      ...ROWS.flatMap((row): StripOptions[] => {
+      ...ROWS.flatMap((row): SceneStrip[] => {
         const { gap, range, share } = row;
+        const onLand = share === 1;
         // 강 건너편의 먼 건물은 한강에서도 보인다
-        const at = (index: number, track: number) => (share === 1 && railway.isRiver(track) ? null : buildingAt(row, side, index));
-        const buildings = KINDS.map((kind): StripOptions => ({
-          geometry: blocks[kind], material: (share === 1 ? walls.near : walls.far)[kind], gap, range, share,
+        const at = (index: number, track: number) => (onLand && railway.isRiver(track) ? null : buildingAt(row, side, index));
+        const buildings = KINDS.map((kind): SceneStrip => ({
+          onLand, mirrored: !onLand && side < 0,
+          geometry: blocks[kind], material: (onLand ? walls.near : walls.far)[kind], gap, range, share,
           place(index, track) {
             const building = at(index, track);
             if (building?.kind !== kind) return null;
@@ -72,7 +99,7 @@ export function createOutside({ line, clock, lit, doorTravel }: OutsideOptions) 
         }));
         if (!row.roof) return buildings;
         return [...buildings, {
-          geometry: rooftop, material: structure, gap, range, share,
+          onLand, geometry: rooftop, material: structure, gap, range, share,
           place(index, track) {
             const building = at(index, track);
             if (!building) return null;
@@ -82,7 +109,7 @@ export function createOutside({ line, clock, lit, doorTravel }: OutsideOptions) 
         }];
       }),
     ]);
-    return [land, ...perSide];
+    return [land, ...shore, ...perSide];
   }
 
   return {
@@ -91,26 +118,43 @@ export function createOutside({ line, clock, lit, doorTravel }: OutsideOptions) 
       const palette = PALETTES[phase];
       sky.setPalette(palette, phase === "night");
       walls.setPhase(phase, palette.building);
-      water.color.set(palette.water);
+      water.setPalette(palette);
+      landmarks.setPhase(phase, palette);
+      glow.visible = phase === "evening" || phase === "night";
       ground.color.set(palette.land);
       leaf.color.set(palette.tree);
       structure.color.set(palette.structure);
     },
-    /** `track` 은 보여 줄 선로 위 위치. "동작 줄이기" 설정이면 열차의 위치와 다르다 */
-    update(train: TrainState, track: number, frame: SkyFrame) {
-      for (const strip of strips) strip.move(track);
-      platforms.update(train.nextStation, (station) => railway.distance(track, clock.stationTracks[station]), train.doors * doorTravel);
+    /** 강물에 비친 모습을 그릴지 */
+    setReflection(on: boolean) {
+      reflects = on;
+    },
+    update(ride: RideState, nextStation: number, frame: SkyFrame) {
+      const { track, river } = ride;
+      const cruising = river !== null;
+      for (const strip of strips) {
+        strip.mesh.visible = !(cruising && strip.onLand);
+        strip.move(track);
+      }
+      platforms.group.visible = !cruising;
+      platforms.update(nextStation, (station) => railway.distance(track, clock.stationTracks[station]), ride.doors * doorTravel);
       sky.update(frame);
+      landmarks.move(ride, frame.time);
+      water.flow(frame.time, track);
+      water.mesh.visible = cruising || railway.rivers.some(({ middle }) => Math.abs(railway.distance(middle, track)) < RIVER_REACH);
+      reflection.group.visible = reflects && water.mesh.visible;
+      if (reflection.group.visible) reflection.follow();
     },
     /** 건물 사이로 들어오는 햇빛의 비율. 한강에서는 가리는 것이 없다 */
-    sunlight(track: number) {
-      if (railway.isRiver(track)) return 1;
+    sunlight({ track, river }: RideState) {
+      if (river !== null || railway.isRiver(track)) return 1;
       const at = track / 11, index = Math.floor(at), t = at - index;
       return 0.45 + 0.6 * THREE.MathUtils.lerp(hash(index, 70), hash(index + 1, 70), t * t * (3 - 2 * t));
     },
     repaintSigns: platforms.repaint,
     dispose() {
-      walls.dispose();
+      facades.dispose();
+      water.dispose();
       sky.dispose();
     },
   };

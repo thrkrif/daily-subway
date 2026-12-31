@@ -6,8 +6,10 @@ import { KINDS, LAND } from "./town";
 export const WATER = LAND - 0.7;
 
 /** 바깥 풍경은 조명을 받지 않는다. 면의 방향에 따른 밝기를 색에 미리 넣는다 */
-function bake(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
-  const { normal, color } = geometry.attributes;
+export function bake(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
+  const { normal } = geometry.attributes;
+  const color = geometry.attributes.color ?? new THREE.BufferAttribute(new Float32Array(normal.count * 3).fill(1), 3);
+  geometry.setAttribute("color", color);
   for (let i = 0; i < normal.count; i++) {
     const light = 0.84 + 0.16 * Math.abs(normal.getZ(i)) + 0.12 * Math.max(0, normal.getY(i));
     color.setXYZ(i, color.getX(i) * light, color.getY(i) * light, color.getZ(i) * light);
@@ -22,7 +24,6 @@ export function buildBlocks(): THREE.BufferGeometry[] {
   return KINDS.map((kind) => {
     const geometry = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0).toNonIndexed();
     const { normal, position } = geometry.attributes;
-    geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(position.count * 3).fill(1), 3));
     const color = bake(geometry).attributes.color;
     const roof = new THREE.Color(ROOFS[kind]);
     for (let i = 0; i < position.count; i++) {
@@ -54,6 +55,9 @@ export function buildRooftop(): THREE.BufferGeometry {
   p.pole(1.3, [0, 0.3], 0.2, 0.06, "#777777").pole(2.1, [0, 0.3], 0.6, 0.06, "#777777").pole(-0.9, [1.1, 2.9], 0.5, 0.04, "#8b9298");
   return bake(p.build());
 }
+
+/** 강 건너 강변도로의 가로등 불빛 */
+export const buildShoreLamp = () => new Parts().ball([0, 0, 0], 0.42, "#ffd98f").build();
 
 /** 난간 기둥 한 개 */
 export const buildRailPost = () => bake(new Parts().box([-0.05, 0.05], [0, 0.75], [-0.05, 0.05], "#7e8790").build());

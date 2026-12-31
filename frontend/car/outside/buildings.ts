@@ -20,11 +20,12 @@ const SHADE: Record<Light, string> = { day: "#cbc6bc", evening: "#7d5d5c", night
 const WINDOW = [[5, 10, 54, 40], [4, 3, 57, 52], [14, 12, 36, 36]] as const;
 /** 불이 켜진 창문의 비율 */
 const LIT_SHARE: Record<Light, readonly number[]> = { day: [0, 0, 0], evening: [0.3, 0.3, 0.3], night: [0.52, 0.42, 0.46] };
-const LAMP = ["#ffd894", "#ffe9bd", "#ffc56e", "#e4ecff"];
+/** 불 켜진 창문의 색 */
+export const LAMPS = ["#ffd894", "#ffe9bd", "#ffc56e", "#e4ecff"];
 
 /** 창문 한 칸의 위아래 색 */
 function windowColors(light: Light, on: boolean, random: number, lamp: number): [string, string] {
-  if (on) return [LAMP[Math.floor(lamp * LAMP.length)], light === "night" ? "#e9a85c" : "#ffb765"];
+  if (on) return [LAMPS[Math.floor(lamp * LAMPS.length)], light === "night" ? "#e9a85c" : "#ffb765"];
   if (light === "night") return ["#2a3752", "#1d2740"];
   if (light === "evening") return ["#8d7088", "#5d4c63"];
   const k = Math.round(random * 22);
@@ -62,13 +63,23 @@ function drawDetail(g: CanvasRenderingContext2D, kind: Kind, light: Light, x: nu
   }
 }
 
-function createFacade(kind: Kind, light: Light): THREE.Texture {
+/** 되풀이해 붙이는 무늬 */
+function createPattern(size: number, draw: (g: CanvasRenderingContext2D) => void): THREE.Texture {
   const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = CELLS * CELL;
+  canvas.width = canvas.height = size;
   const g = canvas.getContext("2d");
-  if (g) {
+  if (g) draw(g);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+const createWall = (kind: Kind, light: Light) =>
+  createPattern(CELLS * CELL, (g) => {
     g.fillStyle = WALL[light][kind];
-    g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillRect(0, 0, CELLS * CELL, CELLS * CELL);
     const [left, top, width, height] = WINDOW[kind];
     for (let i = 0; i < CELLS * CELLS; i++) {
       const x = (i % CELLS) * CELL, y = Math.floor(i / CELLS) * CELL;
@@ -81,12 +92,41 @@ function createFacade(kind: Kind, light: Light): THREE.Texture {
       g.fillRect(x + left, y + top, width, height);
       drawDetail(g, kind, light, x, y, random);
     }
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.anisotropy = 4;
+  });
+
+/** 63빌딩의 금빛 유리 */
+function createGold(light: Light): THREE.Texture {
+  const frame = { day: "#d9a441", evening: "#c98a4c", night: "#3a2d1c" }[light];
+  const litShare = { day: 0, evening: 0.25, night: 0.45 }[light];
+  const glass = (random: number) => {
+    if (random < litShare) return "#ffe2a0";
+    if (light === "night") return "#5a4526";
+    const [r, g, b] = light === "evening" ? [226 + random * 28, 150 + random * 40, 88 + random * 30] : [232 + random * 22, 188 + random * 34, 96 + random * 50];
+    return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+  };
+  const texture = createPattern(256, (g) => {
+    g.fillStyle = frame;
+    g.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 256; i++) {
+      g.fillStyle = glass(hash(i, 97));
+      g.fillRect((i % 16) * 16 + 1.5, Math.floor(i / 16) * 16 + 2, 13, 11);
+    }
+  });
+  texture.repeat.set(1 / 7, 1 / 9);
   return texture;
+}
+
+/** 시간대에 맞는 건물 무늬. 처음 쓸 때 만들어 두고 다시 쓴다 */
+export function createFacades() {
+  const walls: Partial<Record<Light, THREE.Texture[]>> = {};
+  const golds: Partial<Record<Light, THREE.Texture>> = {};
+  return {
+    walls: (phase: Phase) => (walls[lightOf(phase)] ??= KINDS.map((kind) => createWall(kind, lightOf(phase)))),
+    gold: (phase: Phase) => (golds[lightOf(phase)] ??= createGold(lightOf(phase))),
+    dispose() {
+      for (const texture of [...Object.values(walls).flat(), ...Object.values(golds)]) texture.dispose();
+    },
+  };
 }
 
 /** 창문 무늬를 건물 크기에 맞춰 되풀이한다. 창문 한 칸의 크기는 건물 크기와 관계없이 같다 */
@@ -108,17 +148,15 @@ function createWallMaterial(cell: number): THREE.MeshBasicMaterial {
 }
 
 /** 가까운 건물과 먼 건물의 벽. 먼 쪽은 창문을 크게 그려 아른거리지 않게 한다 */
-export function createWalls() {
+export function createWalls(facades: ReturnType<typeof createFacades>) {
   const near = KINDS.map(() => createWallMaterial(1.15));
   const far = KINDS.map(() => createWallMaterial(1.7));
-  const facades: Partial<Record<Light, THREE.Texture[]>> = {};
 
   return {
     near,
     far,
     setPhase(phase: Phase, colors: { near: string; far: string }) {
-      const light = lightOf(phase);
-      const maps = (facades[light] ??= KINDS.map((kind) => createFacade(kind, light)));
+      const maps = facades.walls(phase);
       for (const kind of KINDS) {
         for (const [material, color] of [[near[kind], colors.near], [far[kind], colors.far]] as const) {
           // 무늬가 처음 생길 때는 셰이더도 다시 만들어야 한다
@@ -127,9 +165,6 @@ export function createWalls() {
           material.color.set(color);
         }
       }
-    },
-    dispose() {
-      for (const texture of Object.values(facades).flat()) texture.dispose();
     },
   };
 }

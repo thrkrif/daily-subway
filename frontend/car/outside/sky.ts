@@ -151,6 +151,8 @@ export function createSky() {
 
   return {
     group,
+    /** 해나 달이 있는 쪽 */
+    toSun,
     setPalette(next: Palette, night: boolean) {
       palette = next;
       dome.uniforms.top.value.set(next.sky.top);

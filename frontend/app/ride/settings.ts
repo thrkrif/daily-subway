@@ -1,4 +1,5 @@
 import type { Quality } from "@/car/engine";
+import { SCENERIES, type Scenery } from "@/car/outside/ride";
 
 /** 고를 수 있는 NPC 수(PRD P-12) */
 export const NPC_COUNTS = [0, 10, 20] as const;
@@ -6,6 +7,7 @@ export type NpcCount = (typeof NPC_COUNTS)[number];
 
 const QUALITY_KEY = "subway.quality";
 const NPC_KEY = "subway.npcCount";
+const SCENERY_KEY = "subway.scenery";
 
 /** 저장할 수 없는 브라우저(사생활 보호 모드 등)에서는 기억하지 않고 처음 값을 쓴다. */
 function read(key: string): string | null {
@@ -27,3 +29,6 @@ export const saveQuality = (quality: Quality) => write(QUALITY_KEY, quality);
 
 export const loadNpcCount = (): NpcCount => NPC_COUNTS.find((count) => String(count) === read(NPC_KEY)) ?? 10;
 export const saveNpcCount = (count: NpcCount) => write(NPC_KEY, String(count));
+
+export const loadScenery = (): Scenery => SCENERIES.find((scenery) => scenery === read(SCENERY_KEY)) ?? "live";
+export const saveScenery = (scenery: Scenery) => write(SCENERY_KEY, scenery);

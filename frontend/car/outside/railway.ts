@@ -4,6 +4,8 @@ import type { TrainClock } from "../trainClock";
 export type Railway = {
   /** 한 바퀴의 길이 */
   length: number;
+  /** 한강을 건너는 구간. 2호선은 당산과 합정 사이, 강변과 잠실나루 사이다 */
+  rivers: readonly { middle: number }[];
   isRiver(track: number): boolean;
   /** `from` 에서 `to` 까지. 한 바퀴를 도는 선로라 가까운 쪽으로 잰다. 앞이 + */
   distance(from: number, to: number): number;
@@ -19,11 +21,13 @@ export function createRailway(line: Pick<LoopLine, "stations" | "river">, clock:
   const rivers = line.river.inner.map((name) => {
     const index = line.stations.indexOf(name);
     const start = stationTracks[index];
-    return { start, length: distance(start, stationTracks[(index + 1) % stationTracks.length]) };
+    const span = distance(start, stationTracks[(index + 1) % stationTracks.length]);
+    return { start, length: span, middle: start + span / 2 };
   });
 
   return {
     length,
+    rivers,
     distance,
     isRiver: (track) =>
       rivers.some((river) => {

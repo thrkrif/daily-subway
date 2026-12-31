@@ -9,6 +9,8 @@ import { seatSpot } from "./layout";
 import { createLight } from "./light";
 import { createOutside } from "./outside/outside";
 import { PALETTES, phaseAt, type Phase } from "./outside/phase";
+import { createRailway } from "./outside/railway";
+import { createRide, type RideState, type Scenery } from "./outside/ride";
 import { createPassengers } from "./passengers";
 import { createServerClock, type ServerClock } from "./serverClock";
 import { SIGN_FONT } from "./sign";
@@ -27,6 +29,7 @@ export type CarEngine = {
   setView(view: ViewMode): void;
   setQuality(quality: Quality): void;
   setTimeOfDay(timeOfDay: TimeOfDay): void;
+  setScenery(scenery: Scenery): void;
   dispose(): void;
 };
 
@@ -69,7 +72,9 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
   const myMark = createMark(0.27, 0.32, "#2fa85a");
   const goalMark = createMark(0.12, 0.17, "#1f7a3f");
   const trainClock = createTrainClock(line);
-  const outside = createOutside({ line, clock: trainClock, lit, doorTravel: DOOR_TRAVEL });
+  const railway = createRailway(line, trainClock);
+  const ride = createRide(railway);
+  const outside = createOutside({ line, clock: trainClock, railway, lit, doorTravel: DOOR_TRAVEL });
   scene.add(outside.group, body.group, passengers.group, light.group, myMark, goalMark);
 
   const orbits: Record<ViewMode, Orbit> = { cutaway: createOrbit("cutaway"), follow: createOrbit("follow") };
@@ -84,8 +89,6 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
   let lastSpeed: number | null = null;
   let timeOfDay: TimeOfDay = "auto";
   let phase: Phase | null = null;
-  /** "동작 줄이기" 설정일 때 멈춰 둔 창밖. 역에 설 때만 바꾼다 */
-  let stillTrack: number | null = null;
 
   const raycaster = new THREE.Raycaster();
   const stopControls = watchControls(canvas, {
@@ -158,14 +161,13 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     light.follow(pose.target.x);
   }
 
-  function moveTrain(train: TrainState, time: number, dt: number) {
-    body.openDoors(train.doors);
-    body.setGuide(guideText(train, line.stations));
+  function moveTrain({ speed, doors }: RideState, time: number, dt: number) {
+    body.openDoors(doors);
     const still = reducedMotion.matches;
-    const acceleration = still || lastSpeed === null ? 0 : THREE.MathUtils.clamp((train.speed - lastSpeed) / Math.max(dt, 0.004), -3, 3);
-    lastSpeed = train.speed;
+    const acceleration = still || lastSpeed === null ? 0 : THREE.MathUtils.clamp((speed - lastSpeed) / Math.max(dt, 0.004), -3, 3);
+    lastSpeed = speed;
     lean = mix(lean, -acceleration * 0.09, ease(3, dt));
-    body.swingStraps(time, lean, still ? 0 : train.speed / MAX_SPEED);
+    body.swingStraps(time, lean, still ? 0 : speed / MAX_SPEED);
   }
 
   function setPhase(next: Phase) {
@@ -178,12 +180,9 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     fog.color.set(palette.sky.low);
   }
 
-  function moveOutside(train: TrainState, time: number, dt: number) {
-    if (!reducedMotion.matches) stillTrack = null;
-    else if (stillTrack === null || train.phase === "dwell") stillTrack = train.track;
-    const track = stillTrack ?? train.track;
-    outside.update(train, track, { camera, view, time: stillTrack === null ? time : 0, dt, pixelRatio: renderer.getPixelRatio() });
-    light.setSunlight(outside.sunlight(track), dt);
+  function moveOutside(state: RideState, nextStation: number, time: number, dt: number) {
+    outside.update(state, nextStation, { camera, view, time: reducedMotion.matches ? 0 : time, dt, pixelRatio: renderer.getPixelRatio() });
+    light.setSunlight(outside.sunlight(state), dt);
   }
 
   let last = performance.now();
@@ -195,10 +194,13 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     const epoch = clock.now();
     const train = trainClock.at(epoch);
     setPhase(timeOfDay === "auto" ? phaseAt(epoch) : timeOfDay);
-    moveTrain(train, now / 1000, dt);
+    const state = ride.at(train, dt, reducedMotion.matches);
+    // 한강 풍경을 골라도 역 안내는 실제 열차를 따른다(PRD FR-0205)
+    body.setGuide(guideText(train, line.stations));
+    moveTrain(state, now / 1000, dt);
     movePassengers(now / 1000, dt);
     moveCamera(cabin.figures[0], dt);
-    moveOutside(train, now / 1000, dt);
+    moveOutside(state, train.nextStation, now / 1000, dt);
     renderer.render(scene, camera);
 
     frames++;
@@ -237,11 +239,13 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     setQuality(quality) {
       renderer.setPixelRatio(Math.min(devicePixelRatio, quality === "high" ? 2 : 1.25));
       light.castShadow(quality === "high");
+      outside.setReflection(quality === "high");
       resize();
     },
     setTimeOfDay(next) {
       timeOfDay = next;
     },
+    setScenery: ride.setScenery,
     dispose() {
       disposed = true;
       renderer.setAnimationLoop(null);
