@@ -3,6 +3,10 @@ status: confirmed
 version: "0.2"
 based_on:
   - docs/PRD.md@0.4
+covers:
+  - backend/src/main/java/com/dailysubway/common/**
+  - backend/src/test/java/com/dailysubway/architecture/**
+  - compose.yaml
 ---
 
 # ARCHITECTURE — 오늘의 지하철
@@ -52,7 +56,7 @@ Caddy ── /                      → Next.js 가 내보낸 정적 파일
 | `common` | 오류 응답, 시계, 설정값 | - | - (모두가 참조) |
 
 - 참조는 표에 적힌 한 방향으로만 한다. 순환 참조를 만들지 않는다.
-- 다른 모듈은 공개 인터페이스로만 부른다. 다른 모듈의 엔티티와 리포지토리를 직접 쓰지 않는다.
+- 다른 모듈은 공개 인터페이스로만 부른다. 다른 모듈의 엔티티와 리포지토리를 직접 쓰지 않는다. **모듈 패키지(`com.dailysubway.<모듈>`)에 바로 있는 클래스가 공개 인터페이스**이고, 그 아래 패키지는 모듈 안에서만 쓴다.
 - 참조할 수 없는 모듈에 알릴 일은 Spring 애플리케이션 이벤트로 보낸다. 예: `member` 가 탈퇴를 알리면 `room` 은 연결을 끊고 `auth` 는 세션을 지운다.
 
 ### 3.2 프론트 (`frontend/`)

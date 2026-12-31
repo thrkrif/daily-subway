@@ -12,6 +12,18 @@ python3 -m http.server 5173 --bind 0.0.0.0 --directory frontend
 - 첫 화면: http://127.0.0.1:5173/
 - 지하철 안: http://127.0.0.1:5173/ride.html
 
+## 백엔드 (`backend/`)
+
+Java 21 과 Docker 가 필요해요.
+
+```sh
+docker compose up -d --wait db        # 로컬 PostgreSQL
+cd backend
+./gradlew bootRun                     # http://localhost:8080/actuator/health
+./gradlew test                        # 단위 테스트
+./gradlew integrationTest             # 통합 테스트 (Docker 로 DB 를 따로 띄움)
+```
+
 ## 파일 (`frontend/`)
 
 - `index.html`, `board.css`, `board.js`: 첫 화면(지하철 타기, 노선도)
