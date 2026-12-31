@@ -63,6 +63,8 @@ subway:
     limit-count: 5          # PRD P-07
     limit-window: 10s
     day-starts-at: "04:00"  # PRD P-04. 서울 시각
+  moderation:
+    report-retention: 30d   # PRD P-08
 
 management:
   endpoints:
