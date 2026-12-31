@@ -68,6 +68,15 @@ test("3D 를 쓸 수 없는 브라우저에는 안내를 보여 준다", () => {
   expect(screen.getByRole("link", { name: "첫 화면으로" }).getAttribute("href")).toBe("/");
 });
 
+test("객차를 다 그릴 때까지 들어오는 중이라고 알린다", () => {
+  render(<RideScreen />);
+  expect(screen.getByText("지하철이 들어오는 중이에요")).toBeTruthy();
+
+  act(() => (car.options as EngineOptions).onReady?.());
+
+  expect(screen.queryByText("지하철이 들어오는 중이에요")).toBeNull();
+});
+
 describe("패널", () => {
   test("넓은 화면에서는 열린 채로, 휴대폰에서는 닫힌 채로 시작한다", () => {
     openOn(false);

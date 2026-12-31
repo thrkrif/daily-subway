@@ -1,9 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
 import { line1, line2, suinbundang } from "@/lines/lines";
 import { Account } from "../_member/Account";
+import { loadRide } from "../ride/loadRide";
 import styles from "./board.module.css";
 import { routeMaps } from "./routeMap";
 import { RouteMapView } from "./RouteMapView";
@@ -12,6 +14,7 @@ const LINES = { line2, line1, suinbundang };
 type LineKey = keyof typeof LINES;
 const LINE_KEYS = Object.keys(LINES) as LineKey[];
 
+const PRELOAD_AFTER_MS = 800;
 const PHOTO_WIDTHS = [960, 1280, 1920, 2560];
 
 /** 첫 화면(SCR-01). 노선은 모두 구경할 수 있고, 열린 노선만 탈 수 있다. */
@@ -24,6 +27,23 @@ export function Board() {
   useEffect(() => {
     document.title = `오늘의 지하철: ${line.name}`;
   }, [line.name]);
+
+  const router = useRouter();
+  useEffect(() => {
+    // 첫 화면의 글과 사진을 먼저 받게 조금 기다린다
+    const timer = setTimeout(() => {
+      router.prefetch("/ride");
+      // 미리 받지 못해도 탈 때 다시 받는다
+      loadRide().catch(() => {});
+    }, PRELOAD_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [router]);
+
+  /** 페이지를 새로 열지 않고 탄다. 미리 받아 둔 것을 그대로 쓴다 */
+  function getOn(e: FormEvent) {
+    e.preventDefault();
+    router.push(`/ride?line=${lineKey}`);
+  }
 
   return (
     <>
@@ -44,7 +64,7 @@ export function Board() {
             <p className={styles.hero__lead}>매일 붐비는 출퇴근길, 반복되는 하루의 무게는 여기 털어두고 내리세요.</p>
             <p className={styles.hero__cheer}>오늘도 당신의 하루를 응원합니다.</p>
 
-            <form className={styles.ticket} action="/ride" method="get">
+            <form className={styles.ticket} action="/ride" method="get" onSubmit={getOn}>
               <fieldset className={styles.ticket__lines}>
                 <legend>노선</legend>
                 {LINE_KEYS.map((key) => (

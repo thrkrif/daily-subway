@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { FINISH } from "./finish";
 import { BENCHES, CAR_TILES, HALF_WIDTH, SIDES, TILE, toWorldX, type Side } from "./layout";
-import { Parts, type Span } from "./parts";
+import { Parts, roundedBox, type Span } from "./parts";
 
 const fromWall = (side: Side) => (distance: number) => side * (HALF_WIDTH + distance);
 
@@ -39,9 +39,7 @@ export function addBackrests(p: Parts, side: Side) {
   for (const { a, b, width, priority } of benches) {
     p.box([a + 0.02, b - 0.02], [0.28, 0.905], [z(-0.055), z(0.02)], FINISH.seatShell, 0.03);
     for (let i = 0; i < width; i++) {
-      const back = new Parts().box([-TILE / 2 + 0.045, TILE / 2 - 0.045], [-0.21, 0.21], [-0.05, 0.05], priority ? FINISH.prioritySeat : FINISH.seat, 0.05).build();
-      back.deleteAttribute("color").deleteAttribute("gloss");
-      p.add(back.rotateX(side * 0.09).translate(a + (i + 0.5) * TILE, 0.645, z(-0.085)), priority ? FINISH.prioritySeat : FINISH.seat);
+      p.add(roundedBox(TILE - 0.09, 0.42, 0.1, 0.05).rotateX(side * 0.09).translate(a + (i + 0.5) * TILE, 0.645, z(-0.085)), priority ? FINISH.prioritySeat : FINISH.seat);
     }
     for (let i = 1; i < width; i++) p.box([a + i * TILE - 0.014, a + i * TILE + 0.014], [0.36, 0.84], [z(-0.1), z(0)], FINISH.seatShell, 0.013);
   }
