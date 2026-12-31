@@ -56,6 +56,12 @@ export const TREE_LINES = [
 
 export type Tree = { x: number; z: number; size: number; tone: number };
 
+/** 강 건너 둔치의 나무 */
+export function shoreTreeAt(index: number): Tree | null {
+  if (hash(index, 71) < 0.3) return null;
+  return { x: hash(index, 73) * 2, z: -152, size: 0.6 + hash(index, 72) * 0.5, tone: hash(index, 74) };
+}
+
 /** 넷에 하나는 비워 둔다 */
 export function treeAt(line: 0 | 1, side: Side, index: number): Tree | null {
   const random = (salt: number) => hash(index, (80 + line * 10 + salt) * 2 + (side > 0 ? 1 : 0));

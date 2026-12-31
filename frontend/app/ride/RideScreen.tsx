@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { createCabin, type Cabin } from "@/car/cabin";
 import { canDraw3d, createCarEngine, type CarEngine, type Measure, type Quality, type TimeOfDay } from "@/car/engine";
+import type { Scenery } from "@/car/outside/ride";
 import type { ViewMode } from "@/car/view";
 import { line2 } from "@/lines/lines";
 import { Choice } from "./Choice";
@@ -13,13 +14,18 @@ import { Minimap } from "./Minimap";
 import { Panel, type PanelTab } from "./Panel";
 import styles from "./ride.module.css";
 import { RideHeader } from "./RideHeader";
-import { loadNpcCount, loadQuality, NPC_COUNTS, saveNpcCount, saveQuality } from "./settings";
+import { loadNpcCount, loadQuality, loadScenery, NPC_COUNTS, saveNpcCount, saveQuality, saveScenery } from "./settings";
 import { SettingsMenu } from "./SettingsMenu";
 import { useNotice } from "./useNotice";
 
 const QUALITIES: { value: Quality; label: string }[] = [
   { value: "high", label: "높음" },
   { value: "light", label: "가볍게" },
+];
+const SCENERY_OPTIONS: { value: Scenery; label: string }[] = [
+  { value: "live", label: "실제 운행" },
+  { value: "dangsan", label: "당산 한강" },
+  { value: "jamsil", label: "잠실 한강" },
 ];
 const TIMES_OF_DAY: { value: TimeOfDay; label: string }[] = [
   { value: "auto", label: "실시간" },
@@ -66,6 +72,7 @@ function Ride() {
 
   const [view, setView] = useState<ViewMode>("cutaway");
   const [quality, setQuality] = useState(loadQuality);
+  const [scenery, setScenery] = useState(loadScenery);
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("auto");
   const [npcCount, setNpcCount] = useState(loadNpcCount);
   const [minimapOpen, setMinimapOpen] = useState(true);
@@ -100,6 +107,7 @@ function Ride() {
   useEffect(() => cabin.current?.setNpcCount(crowd ?? npcCount), [crowd, npcCount]);
   useEffect(() => engine.current?.setView(view), [view]);
   useEffect(() => engine.current?.setQuality(quality), [quality]);
+  useEffect(() => engine.current?.setScenery(scenery), [scenery]);
   useEffect(() => engine.current?.setTimeOfDay(timeOfDay), [timeOfDay]);
 
   useEffect(() => {
@@ -155,6 +163,15 @@ function Ride() {
 
   const settings = (
     <SettingsMenu>
+      <Choice
+        legend="창밖 풍경"
+        options={SCENERY_OPTIONS}
+        value={scenery}
+        onChange={(next) => {
+          setScenery(next);
+          saveScenery(next);
+        }}
+      />
       <Choice legend="창밖 시간대" options={TIMES_OF_DAY} value={timeOfDay} onChange={(next) => setTimeOfDay(next)} />
       <Choice
         legend="배경 승객"
