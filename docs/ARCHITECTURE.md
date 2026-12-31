@@ -9,6 +9,8 @@ covers:
   - compose.yaml
   - frontend/eslint.config.mjs
   - frontend/next.config.ts
+  - frontend/car/trainClock.ts
+  - frontend/car/serverClock.ts
 ---
 
 # ARCHITECTURE — 오늘의 지하철
@@ -68,7 +70,7 @@ Caddy ── /                      → Next.js 가 내보낸 정적 파일
 | 화면(App Router, `frontend/app/`) | SCR-01 ~ SCR-03, 패널, 메뉴, 로그인 안내 | React 컴포넌트 |
 | 객차 엔진(`frontend/car/`) | 3D 그리기(Three.js), 걷기·앉기, 시점, 창밖과 날씨, 열차 시계 | React 와 Next.js 를 import 하지 않는 TypeScript 모듈. Three.js 는 여기서만 import 한다 |
 | 실시간 연결 | WebSocket 연결과 다시 연결, 메시지 변환 | 화면과 엔진은 이 모듈을 거쳐서만 서버 메시지를 받는다 |
-| 노선 데이터 | 역, 소요시간, 갈아타는 노선 | 시안 `lines.js` 의 값을 그대로 옮긴다 |
+| 노선 데이터(`frontend/lines/`) | 역, 소요시간, 갈아타는 노선 | 시안 `lines.js` 의 값을 그대로 옮긴다 |
 
 ## 4. 주요 설계
 
@@ -86,7 +88,8 @@ Caddy ── /                      → Next.js 가 내보낸 정적 파일
 
 ### 4.2 열차 위치
 
-- 열차 위치는 서울 시각만으로 정해진다: `(1970년부터 흐른 초) mod (한 바퀴 도는 시간)`. 한 바퀴 시간은 노선 데이터의 역간 소요시간과 정차 시간의 합이다. 서버는 열차를 계산하지 않는다.
+- 열차 위치는 서울 시각만으로 정해진다: `(1970년부터 흐른 초) mod (한 바퀴 도는 시간)`. 한 바퀴 시간은 노선 데이터의 역간 소요시간과 정차 시간(20초)의 합이다. 서버는 열차를 계산하지 않는다.
+- 나머지가 0 일 때 노선 데이터의 첫 역을 떠난다. 첫 버전의 열차는 내선순환 한 방향으로만 돈다.
 - 기기 시계가 틀려도 같은 위치를 보게, 연결할 때 받은 서버 시각으로 차이를 보정한다.
 - 기기가 "동작 줄이기" 설정이면 창밖만 멈추고 역 안내는 그대로 바뀐다.
 
