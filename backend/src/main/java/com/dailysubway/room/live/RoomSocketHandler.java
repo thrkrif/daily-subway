@@ -91,6 +91,7 @@ class RoomSocketHandler extends TextWebSocketHandler {
         switch (message) {
             case ClientMessage.Move move -> connection.room.move(connection, move.x(), move.y(), move.angle());
             case ClientMessage.Sit sit -> connection.room.sit(connection, sit.seat());
+            case ClientMessage.Watch watch -> connection.room.watch(connection, watch.on());
             case ClientMessage.Leave leave -> {
                 connection.room.leave(connection);
                 connection.close(CloseReason.LEFT);

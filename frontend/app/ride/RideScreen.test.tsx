@@ -334,7 +334,7 @@ test("내리면 인사를 보여 준 뒤 첫 화면으로 간다", () => {
 });
 
 describe("함께 타기", () => {
-  const passenger = (passengerId: string, x = 13) => ({ passengerId, publicId: null, name: `승객 ${passengerId}`, x, y: 9, angle: 0, seat: null });
+  const passenger = (passengerId: string, x = 13) => ({ passengerId, publicId: null, name: `승객 ${passengerId}`, x, y: 9, angle: 0, seat: null, watching: false });
   const receive = (message: ServerMessage) => act(() => (live.options as LiveOptions).onMessage(message));
   const status = (now: LiveStatus) => act(() => (live.options as LiveOptions).onStatus(now));
   const welcome = (...others: string[]) =>
@@ -377,6 +377,37 @@ describe("함께 타기", () => {
     act(() => vi.advanceTimersByTime(100));
     expect(live.send).toHaveBeenLastCalledWith(expect.objectContaining({ type: "move" }));
     vi.useRealTimers();
+  });
+
+  test("창밖을 보는 승객은 머리 위와 목록에서 알 수 있고, 말하는 동안에는 말이 보인다", () => {
+    openOn(false);
+    receive({ type: "welcome", passengerId: "me", resumeKey: "r", serverTime: "2026-12-31T00:00:00Z", passengers: [passenger("me"), { ...passenger("1111"), watching: true }, passenger("2222")] });
+    const clouds = () => screen.queryAllByText("👀🌆");
+    expect(clouds()).toHaveLength(1);
+    expect(rows().slice(1)).toEqual(["승객 1111창밖 구경 중 · 1호차", "승객 22221호차"]);
+
+    receive({ type: "watching", passengerId: "2222", on: true });
+    expect(clouds()).toHaveLength(2);
+    receive({ type: "chat", id: 1, publicId: "p1", name: "승객 1111", content: "한강이다", sentAt: "2026-12-31T00:10:00Z", passengerId: "1111" });
+    expect(clouds()).toHaveLength(1);
+
+    receive({ type: "watching", passengerId: "2222", on: false });
+    expect(clouds()).toHaveLength(0);
+  });
+
+  test("창밖을 보기 시작하고 그만 볼 때 알리고, 다시 연결되면 지금 상태를 알린다", () => {
+    openOn(false);
+    welcome();
+    expect(live.send).not.toHaveBeenCalled();
+
+    click(tool("창밖"));
+    expect(live.send).toHaveBeenLastCalledWith({ type: "watch", on: true });
+    live.send.mockClear();
+    welcome();
+    expect(live.send).toHaveBeenLastCalledWith({ type: "watch", on: true });
+
+    click(tool("그만 보기"));
+    expect(live.send).toHaveBeenLastCalledWith({ type: "watch", on: false });
   });
 
   test("다시 연결되면 내 화면의 자리를 지키고 서버에 다시 알린다", () => {

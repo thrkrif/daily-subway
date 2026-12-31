@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { seats, toWorldX, toWorldZ } from "@/car/layout";
 import { readMessage, toMove, toRider } from "./messages";
 
-const passenger = { passengerId: "k3f9", publicId: null, name: "승객 1234", x: 13, y: 9, angle: 90, seat: null };
+const passenger = { passengerId: "k3f9", publicId: null, name: "승객 1234", x: 13, y: 9, angle: 90, seat: null, watching: false };
 
 describe("좌표", () => {
   test("서버의 칸 좌표와 각도를 객차 좌표로 바꾼다", () => {

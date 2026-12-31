@@ -61,8 +61,12 @@
 .overheads > div { position: absolute; top: 0; left: 0; display: grid; justify-items: center; gap: var(--space-3xs); will-change: transform; }
 .overheads > [data-talking] { z-index: 1; }
 .overheads span { padding: 0 var(--space-2xs); background: var(--color-plate); color: var(--color-ink); font-size: var(--text-xs); font-weight: 600; line-height: 1.5; white-space: nowrap; }
-.overheads [data-far] > span { display: none; }
+.overheads [data-far] > :is(span, .cloud) { display: none; }
 .bubble { width: max-content; max-width: 13.5rem; padding: var(--space-2xs) var(--space-xs); border: 1px solid var(--color-ink); background: var(--color-plate); color: var(--color-ink); font-size: var(--text-sm); line-height: 1.4; overflow-wrap: anywhere; }
+.cloud { position: relative; width: 84px; animation: drift 3s ease-in-out infinite alternate; }
+.cloud svg { display: block; overflow: visible; fill: var(--color-plate); stroke: var(--color-ink); stroke-width: 1.5; stroke-linejoin: round; }
+.cloud b { position: absolute; top: 28px; left: 50%; translate: -50% -50%; font-size: 1.125rem; font-weight: 400; line-height: 1; white-space: nowrap; }
+@keyframes drift { to { translate: 0 -4px; } }
 
 /* 천장 LED */
 .guide { position: absolute; top: var(--space-md); left: var(--space-md); display: grid; grid-template-columns: minmax(0, 1fr); border: var(--rule-bar) solid var(--color-ink); background: var(--led-bg); }

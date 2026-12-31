@@ -8,6 +8,7 @@ import com.dailysubway.room.live.ServerMessage.Left;
 import com.dailysubway.room.live.ServerMessage.Moves;
 import com.dailysubway.room.live.ServerMessage.Renamed;
 import com.dailysubway.room.live.ServerMessage.SeatTaken;
+import com.dailysubway.room.live.ServerMessage.Watching;
 import com.dailysubway.room.live.ServerMessage.Welcome;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -49,7 +50,7 @@ final class Room {
             leaveElsewhere(who);
             String name = who.name() == null ? newGuestName() : who.name();
             Passenger passenger = new Passenger(
-                    identities.passengerId(), who.publicId(), name, identities.startX(), identities.startY(), 0, null);
+                    identities.passengerId(), who.publicId(), name, identities.startX(), identities.startY(), 0, null, false);
             rider = new Rider(who.memberId(), passenger, identities.resumeKey());
             broadcast(new Joined(rider.passenger));
             riders.put(rider.id(), rider);
@@ -84,6 +85,15 @@ final class Room {
         }
         rider.passenger = rider.passenger.seatedAt(seat);
         moved.add(rider);
+    }
+
+    /** 창밖을 보기 시작했거나 그만 본다. 바뀐 때만 알린다. */
+    synchronized void watch(Connection connection, boolean on) {
+        Rider rider = connected.get(connection);
+        if (rider != null && rider.passenger.watching() != on) {
+            rider.passenger = rider.passenger.watching(on);
+            broadcast(new Watching(rider.id(), on));
+        }
     }
 
     synchronized void leave(Connection connection) {
