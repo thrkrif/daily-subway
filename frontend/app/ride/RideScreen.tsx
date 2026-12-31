@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { createCabin, type Cabin } from "@/car/cabin";
 import { canDraw3d, createCarEngine, type CarEngine, type Measure, type Quality } from "@/car/engine";
 import { DEFAULT_CHOICE, type OutsideChoice } from "@/car/outside/choice";
+import { createServerClock } from "@/car/serverClock";
 import { line2 } from "@/lines/lines";
 import { Choice } from "./Choice";
 import { Dock } from "./Dock";
@@ -16,6 +17,7 @@ import styles from "./ride.module.css";
 import { RideHeader } from "./RideHeader";
 import { loadNpcCount, loadQuality, loadScenery, loadWeather, NPC_COUNTS, saveNpcCount, saveQuality, saveScenery, saveWeather } from "./settings";
 import { SettingsMenu } from "./SettingsMenu";
+import { StationGuide } from "./StationGuide";
 import { useNotice } from "./useNotice";
 
 const QUALITIES: { value: Quality; label: string }[] = [
@@ -55,6 +57,7 @@ function Ride() {
   const canvas = useRef<HTMLCanvasElement>(null);
   const cabin = useRef<Cabin>(null);
   const engine = useRef<CarEngine>(null);
+  const [clock] = useState(createServerClock);
   const [crowd] = useState(crowdToMeasure);
   const [measure, setMeasure] = useState<Measure | null>(null);
 
@@ -87,11 +90,11 @@ function Ride() {
         showCarNotice(`${number}호차`);
       },
     });
-    const newEngine = createCarEngine({ canvas: canvas.current, line: line2, cabin: newCabin, onMeasure: crowd ? setMeasure : undefined });
+    const newEngine = createCarEngine({ canvas: canvas.current, line: line2, cabin: newCabin, clock, onMeasure: crowd ? setMeasure : undefined });
     cabin.current = newCabin;
     engine.current = newEngine;
     return () => newEngine.dispose();
-  }, [crowd, showCarNotice]);
+  }, [clock, crowd, showCarNotice]);
 
   useEffect(() => cabin.current?.setNpcCount(crowd ?? npcCount), [crowd, npcCount]);
   useEffect(() => engine.current?.setView(atWindow ? "window" : view), [view, atWindow]);
@@ -206,6 +209,7 @@ function Ride() {
         <p id="hint" className={styles.hint}>{atWindow ? "좌우 방향키로 창문을 옮기고, Esc로 돌아가요." : "방향키로 걷고, Space로 앉아요."}</p>
         <p role="status" className="visually-hidden">{atWindow ? "창밖을 보고 있어요." : ""}</p>
         <p role="status" className="visually-hidden">{sitting === null ? "" : sitting ? "자리에 앉았어요." : "자리에서 일어났어요."}</p>
+        <StationGuide clock={clock} />
         <div className={styles.notices}>
           <p role="status" className={styles.carNotice} data-on={carNotice.on || undefined}>{carNotice.text}</p>
           <p className={styles.greeting} data-on={greeting.on || undefined}>{greeting.text}</p>

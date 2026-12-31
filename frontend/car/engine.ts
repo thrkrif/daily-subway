@@ -5,6 +5,7 @@ import { createCarBody, DOOR_TRAVEL } from "./carBody";
 import { watchControls } from "./controls";
 import type { Figure } from "./figure";
 import type { Spot } from "./floor";
+import { stationSign } from "./guide";
 import { seatSpot, windowsNear } from "./layout";
 import { createLight } from "./light";
 import { createOutside } from "./outside/outside";
@@ -14,9 +15,9 @@ import { createRailway } from "./outside/railway";
 import { createRide, type RideState } from "./outside/ride";
 import { paletteFor } from "./outside/weather";
 import { createPassengers } from "./passengers";
-import { createServerClock, type ServerClock } from "./serverClock";
+import type { ServerClock } from "./serverClock";
 import { SIGN_FONT } from "./sign";
-import { createTrainClock, MAX_SPEED, type TrainState } from "./trainClock";
+import { createTrainClock, MAX_SPEED } from "./trainClock";
 import { blocksWindow, createOrbit, cutawayPose, drag, followPose, hiddenWalls, windowPose, zoom, type Orbit, type Point, type Pose, type ViewMode } from "./view";
 import { createWindowFilm } from "./windowFilm";
 
@@ -38,7 +39,7 @@ export type EngineOptions = {
   canvas: HTMLCanvasElement;
   line: LoopLine;
   cabin: Cabin;
-  clock?: ServerClock;
+  clock: ServerClock;
   /** 1초마다 화면 속도와 그린 양을 알린다 */
   onMeasure?: (measure: Measure) => void;
 };
@@ -58,7 +59,7 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixPoint = (a: Point, b: Point, t: number): Point => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), z: mix(a.z, b.z, t) });
 
-export function createCarEngine({ canvas, line, cabin, clock = createServerClock(), onMeasure }: EngineOptions): CarEngine {
+export function createCarEngine({ canvas, line, cabin, clock, onMeasure }: EngineOptions): CarEngine {
   const renderer = createRenderer(canvas);
   const scene = new THREE.Scene();
   const fog = new THREE.Fog("#ffffff", 110, 560);
@@ -234,7 +235,7 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     paint(outsideChoice.timeOfDay === "auto" ? phaseAt(epoch) : outsideChoice.timeOfDay);
     const state = ride.at(train, dt, reducedMotion.matches);
     // 한강 풍경을 골라도 역 안내는 실제 열차를 따른다(PRD FR-0205)
-    body.setGuide(guideText(train, line.stations));
+    body.setGuide(stationSign(train, line.stations), epoch / 1000);
     moveTrain(state, now / 1000, dt);
     movePassengers(now / 1000, dt);
     moveCamera(cabin.figures[0], dt);
@@ -315,11 +316,6 @@ function createRenderer(canvas: HTMLCanvasElement) {
 function createMark(inner: number, outer: number, color: string) {
   const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false });
   return new THREE.Mesh(new THREE.RingGeometry(inner, outer, 32).rotateX(-Math.PI / 2), material);
-}
-
-function guideText({ phase, nextStation, secondsToArrival }: TrainState, stations: readonly string[]) {
-  const near = phase === "brake" || phase === "dwell" || secondsToArrival < 12;
-  return `${near ? "이번" : "다음"} 역은 ${stations[nextStation]}`;
 }
 
 function disposeScene(scene: THREE.Scene) {

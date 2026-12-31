@@ -125,6 +125,20 @@ test("설정에서 고른 배경 승객 수가 바로 바뀌고 기기에 남는
   expect(screen.queryByRole("radio", { name: "20명" })).toBeNull();
 });
 
+describe("천장 LED", () => {
+  test("노선을 접으면 다음에 탈 때도 접혀 있다", () => {
+    openOn(false);
+    expect(screen.getByRole("list", { name: "앞뒤 역" }).children).toHaveLength(5);
+
+    click(screen.getByRole("button", { name: /노선 접기/ }));
+    expect(screen.queryByRole("list", { name: "앞뒤 역" })).toBeNull();
+
+    cleanup();
+    openOn(false);
+    expect(screen.getByRole("button", { name: /노선 펼치기/ }).getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
 describe("창밖 구경", () => {
   const press = (code: string, target: Element = document.body) => fireEvent.keyDown(target, { code, key: code });
 
