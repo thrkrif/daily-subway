@@ -8,10 +8,14 @@ import { canDraw3d, createCarEngine, type CarEngine, type Measure, type Quality 
 import { DEFAULT_CHOICE, type OutsideChoice } from "@/car/outside/choice";
 import { createServerClock } from "@/car/serverClock";
 import { line2 } from "@/lines/lines";
+import { LoginDialog } from "../_member/LoginDialog";
+import { rememberRoom } from "../_member/returning";
+import { useMe } from "../_member/useMe";
 import { Choice } from "./Choice";
 import { Dock } from "./Dock";
 import { MenuButton } from "./MenuButton";
 import { Minimap } from "./Minimap";
+import { MyName } from "./MyName";
 import { NameTags } from "./NameTags";
 import { OutsideChoices } from "./OutsideChoices";
 import { Panel, type PanelTab } from "./Panel";
@@ -82,6 +86,8 @@ function Ride() {
   const [sitting, setSitting] = useState<boolean | null>(null);
   const [carNumber, setCarNumber] = useState(1);
   const [leaving, setLeaving] = useState(false);
+  const { me, rename } = useMe();
+  const [loginOpen, setLoginOpen] = useState(false);
   const [carNotice, showCarNotice] = useNotice(NOTICE_MS, "1호차");
   const [greeting] = useNotice(NOTICE_MS, "오늘도 좋은 하루 보내세요");
   const [toast, showToast] = useNotice(2000);
@@ -150,6 +156,19 @@ function Ride() {
     e.preventDefault();
     leave();
     setLeaving(true);
+  }
+
+  async function saveMyName(name: string) {
+    await rename(name);
+    showToast("이름을 바꿨어요");
+  }
+
+  /** 로그인하러 다른 사이트로 떠난다. 다녀오면 이 방으로 돌아온다(API 2장) */
+  function startLogin() {
+    rememberRoom(ROOM);
+    leave();
+    // 뒤로 가기로 돌아오면 내린 채로 멈춘 화면이 되살아난다. 다시 탄다
+    addEventListener("pageshow", () => location.reload(), { once: true });
   }
 
   async function copyInvite() {
@@ -261,7 +280,8 @@ function Ride() {
         </Dock>
       </main>
 
-      {panelOpen && <Panel tab={tab} onTabChange={setTab} carNumber={carNumber} myName={myName} people={people} onInvite={copyInvite} />}
+      {panelOpen && <Panel tab={tab} onTabChange={setTab} carNumber={carNumber} myName={myName} people={people} me={<MyName me={me} onRename={saveMyName} onLogin={() => setLoginOpen(true)} />} onInvite={copyInvite} />}
+      {loginOpen && <LoginDialog onStart={startLogin} onClose={() => setLoginOpen(false)} />}
       <p role="status" className={styles.toast} data-on={toast.on || undefined}>{toast.text}</p>
       {(status === "takenOver" || status === "full") && <RideEnded reason={status} onHome={() => router.push("/")} />}
       {leaving && <div role="alert" className={styles.farewell}><p>근심, 걱정은<br />지하철에 두고 내리세요</p></div>}

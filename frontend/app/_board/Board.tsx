@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { line1, line2, suinbundang } from "@/lines/lines";
+import { Account } from "../_member/Account";
 import styles from "./board.module.css";
 import { routeMaps } from "./routeMap";
 import { RouteMapView } from "./RouteMapView";
@@ -29,6 +30,7 @@ export function Board() {
       <header className={styles.top}>
         <div className={styles.top__in}>
           <Mark className={styles.top__mark} current />
+          <Account />
         </div>
       </header>
 

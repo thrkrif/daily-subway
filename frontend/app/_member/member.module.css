@@ -1,0 +1,18 @@
+.providers { display: grid; gap: var(--space-xs); margin-bottom: var(--space-md); }
+/* 색과 둥근 모서리는 카카오와 구글의 버튼 안내를 따른다 */
+.kakao, .google { display: flex; align-items: center; justify-content: center; gap: var(--space-xs); min-height: 48px; box-sizing: border-box; font-weight: 600; text-decoration: none; }
+.kakao { border-radius: 12px; background: #fee500; color: rgb(0 0 0 / 85%); }
+.google { border: 1px solid #747775; border-radius: 12px; background: #fff; color: #1f1f1f; }
+.kakao:hover, .google:hover { filter: brightness(0.96); }
+
+.nameForm { display: grid; gap: var(--space-xs); }
+.nameForm label { color: var(--color-ink-2); font-size: var(--text-sm); font-weight: 500; }
+.nameForm > div { display: flex; gap: var(--space-xs); }
+.nameForm input { flex: 1; min-width: 0; min-height: 40px; padding: 0 var(--space-sm); border: var(--rule-bar) solid var(--color-ink); border-radius: 0; background: var(--color-plate); color: var(--color-ink); }
+.nameForm button { min-height: 40px; }
+.nameForm p { color: var(--color-error); font-size: var(--text-sm); }
+.nameForm p:empty { display: none; }
+
+.account { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; margin-left: auto; }
+.account b { overflow: hidden; margin-right: var(--space-2xs); text-overflow: ellipsis; white-space: nowrap; }
+.later { justify-self: start; margin-top: var(--space-md); padding: 0; border: 0; background: none; color: var(--color-muted); font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 0.16em; cursor: pointer; }

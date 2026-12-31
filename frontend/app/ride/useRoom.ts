@@ -73,6 +73,9 @@ export function useRoom({ room, alone, cabin, clock }: Options) {
           moves.forEach((move) => car.placeRider(toRider(move)));
           return setPeople((now) => moveCars(now, moves));
         }
+        case "renamed":
+          if (message.passengerId === myId) return setMyName(message.name);
+          return setPeople((now) => now.map((person) => (person.id === message.passengerId ? { ...person, name: message.name } : person)));
         case "seatTaken":
           return car.refuseSeat(message.seat);
       }

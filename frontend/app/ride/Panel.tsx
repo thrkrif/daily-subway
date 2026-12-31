@@ -11,11 +11,13 @@ type Props = {
   /** 서버가 붙인 내 이름. 아직 연결하지 못했으면 null */
   myName: string | null;
   people: readonly Person[];
+  /** 내 이름을 바꾸거나 로그인하는 자리 */
+  me: ReactNode;
   onInvite(): void;
 };
 
 /** 참여자와 채팅 */
-export function Panel({ tab, onTabChange, carNumber, myName, people, onInvite }: Props) {
+export function Panel({ tab, onTabChange, carNumber, myName, people, me, onInvite }: Props) {
   const tabList = useRef<HTMLDivElement>(null);
   const tabs: { id: PanelTab; label: ReactNode }[] = [
     { id: "people", label: <>참여자 <span className={styles.count}>{people.length + 1}</span></> },
@@ -51,15 +53,16 @@ export function Panel({ tab, onTabChange, carNumber, myName, people, onInvite }:
         ))}
       </div>
       <section className={styles.pane} role="tabpanel" id="pane" aria-labelledby={`tab-${tab}`}>
-        {tab === "people" ? <People {...{ carNumber, myName, people, onInvite }} /> : <Chat />}
+        {tab === "people" ? <People {...{ carNumber, myName, people, me, onInvite }} /> : <Chat />}
       </section>
     </aside>
   );
 }
 
-function People({ carNumber, myName, people, onInvite }: Pick<Props, "carNumber" | "myName" | "people" | "onInvite">) {
+function People({ carNumber, myName, people, me, onInvite }: Pick<Props, "carNumber" | "myName" | "people" | "me" | "onInvite">) {
   return (
     <>
+      {me}
       <ul className={styles.people}>
         <li><span className={styles.name}>{myName ? `${myName} (나)` : "나"}</span><span className={styles.where}>{carNumber}호차</span></li>
         {people.map(({ id, name, carNumber: car }) => (

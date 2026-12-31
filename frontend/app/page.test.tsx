@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import HomePage from "./page";
+
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
+vi.mock("@/api/me", () => ({ loadMe: () => new Promise(() => {}) }));
 
 const pick = (name: RegExp) => fireEvent.click(screen.getByRole("radio", { name }));
 

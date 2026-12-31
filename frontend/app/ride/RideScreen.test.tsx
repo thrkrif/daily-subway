@@ -10,6 +10,8 @@ const car = vi.hoisted(() => ({ supported: true, options: null as unknown, setVi
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 const sound = vi.hoisted(() => ({ play: vi.fn(), ride: vi.fn(), fadeOut: vi.fn(), dispose: vi.fn() }));
 vi.mock("./sound/sound", async (original) => ({ ...(await original<typeof import("./sound/sound")>()), createSound: () => sound }));
+const member = vi.hoisted(() => ({ loadMe: vi.fn(), saveName: vi.fn(), logout: vi.fn() }));
+vi.mock("@/api/me", () => member);
 const live = vi.hoisted(() => ({ options: null as unknown, send: vi.fn(), leave: vi.fn() }));
 vi.mock("@/live/connection", () => ({
   connectRoom: (options: unknown) => {
@@ -43,6 +45,8 @@ beforeEach(() => {
   localStorage.clear();
   car.supported = true;
   live.options = null;
+  sessionStorage.clear();
+  member.loadMe.mockReturnValue(new Promise(() => {}));
 });
 
 test("3D 를 쓸 수 없는 브라우저에는 안내를 보여 준다", () => {
@@ -352,7 +356,6 @@ describe("함께 타기", () => {
   });
 
   test("다른 곳에서 타면 안내하고 첫 화면으로 갈 수 있다", () => {
-    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
     openOn(false);
     welcome();
 
@@ -361,6 +364,41 @@ describe("함께 타기", () => {
     expect(within(screen.getByRole("dialog")).getByText("다른 곳에서 타고 있어요")).toBeTruthy();
     click(screen.getByRole("button", { name: "첫 화면으로" }));
     expect(push).toHaveBeenCalledWith("/");
+  });
+
+  test("다른 승객과 내 이름이 바뀌면 목록에 바로 보인다", () => {
+    openOn(false);
+    welcome("1111");
+
+    receive({ type: "renamed", passengerId: "1111", publicId: "p1", name: "졸린 너구리" });
+    receive({ type: "renamed", passengerId: "me", publicId: "p2", name: "깬 너구리" });
+
+    expect(rows()).toEqual(["깬 너구리 (나)1호차", "졸린 너구리1호차"]);
+  });
+
+  test("비회원이 로그인을 시작하면 방을 적어 두고 내린다", async () => {
+    member.loadMe.mockResolvedValue(null);
+    openOn(false);
+
+    click(await screen.findByRole("button", { name: "로그인" }));
+    const kakao = screen.getByRole("link", { name: "카카오 로그인" });
+    expect(kakao.getAttribute("href")).toBe("/oauth2/authorization/kakao");
+    kakao.addEventListener("click", (e) => e.preventDefault());
+    click(kakao);
+
+    expect(sessionStorage.getItem("subway.returnTo")).toBe("line2");
+    expect(live.leave).toHaveBeenCalled();
+  });
+
+  test("회원은 패널에서 이름을 바꾼다", async () => {
+    member.loadMe.mockResolvedValue({ publicId: "p", name: "졸린 너구리", chatSuspendedUntil: null });
+    openOn(false);
+
+    fireEvent.change(await screen.findByRole("textbox", { name: "내 이름" }), { target: { value: "깬 너구리" } });
+    click(screen.getByRole("button", { name: "바꾸기" }));
+
+    expect(member.saveName).toHaveBeenCalledWith("깬 너구리");
+    expect(await screen.findByText("이름을 바꿨어요")).toBeTruthy();
   });
 
   test("없는 방이면 첫 화면으로 보낸다", () => {
