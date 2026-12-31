@@ -7,7 +7,10 @@ import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.context.annotation.FilterType;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
@@ -17,7 +20,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-@WebMvcTest(ApiExceptionHandlerTest.SampleController.class)
+/** 오류 형식만 본다. 로그인 설정은 빼고 띄운다. */
+@WebMvcTest(
+        controllers = ApiExceptionHandlerTest.SampleController.class,
+        excludeFilters = @ComponentScan.Filter(type = FilterType.REGEX, pattern = "com\\.dailysubway\\.auth\\..*"))
+@AutoConfigureMockMvc(addFilters = false)
 @Import(ApiExceptionHandlerTest.SampleController.class)
 class ApiExceptionHandlerTest {
 
