@@ -18,8 +18,10 @@ public interface Members {
      */
     MemberProfile require(long memberId);
 
-    /** 다른 승객에게 보여도 되는 ID. 탈퇴한 회원은 빠진다 */
-    Map<Long, UUID> publicIds(Collection<Long> memberIds);
+    Optional<MemberProfile> findByPublicId(UUID publicId);
+
+    /** 회원 번호로 찾는다. 탈퇴한 회원은 빠진다. */
+    Map<Long, MemberProfile> findAll(Collection<Long> memberIds);
 
     /** 로그인한 사람의 회원 번호. 로그인하지 않았으면 {@code null} */
     static Long idOf(Principal principal) {

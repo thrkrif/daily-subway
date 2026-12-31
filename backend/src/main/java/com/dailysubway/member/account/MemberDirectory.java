@@ -50,9 +50,15 @@ class MemberDirectory implements Members {
 
     @Override
     @Transactional(readOnly = true)
-    public Map<Long, UUID> publicIds(Collection<Long> memberIds) {
+    public Optional<MemberProfile> findByPublicId(UUID publicId) {
+        return members.findByPublicId(publicId).map(member -> member.profileAt(clock.instant()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, MemberProfile> findAll(Collection<Long> memberIds) {
         return members.findAllById(Set.copyOf(memberIds)).stream()
-                .collect(Collectors.toMap(Member::id, Member::publicId));
+                .collect(Collectors.toMap(Member::id, member -> member.profileAt(clock.instant())));
     }
 
     @Transactional
