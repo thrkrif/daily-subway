@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
-import { ApiError } from "@/api/request";
 import ui from "@/app/_ui/ui.module.css";
 import styles from "./member.module.css";
+import { lengthOf, reasonOf } from "./reasons";
 
 /** PRD P-02 */
 const MAX_LENGTH = 10;
@@ -22,8 +22,7 @@ export function NameForm({ label, submit, current, onSave }: Props) {
   async function save(e: FormEvent) {
     e.preventDefault();
     if (saving) return;
-    // 이모지도 한 글자로 센다. 서버와 같다
-    const length = [...name.trim()].length;
+    const length = lengthOf(name);
     if (length < 1 || length > MAX_LENGTH) {
       setError(`이름은 1자에서 ${MAX_LENGTH}자까지 쓸 수 있어요`);
       return;
@@ -33,7 +32,7 @@ export function NameForm({ label, submit, current, onSave }: Props) {
     try {
       await onSave(name);
     } catch (e) {
-      setError(reasonOf(e));
+      setError(reasonOf(e, "저장하지 못했어요. 잠시 뒤에 다시 해 주세요"));
     } finally {
       setSaving(false);
     }
@@ -56,15 +55,4 @@ export function NameForm({ label, submit, current, onSave }: Props) {
       <p id={`${id}-error`} role="status">{error}</p>
     </form>
   );
-}
-
-function reasonOf(error: unknown): string {
-  switch (error instanceof ApiError ? error.code : null) {
-    case "VALIDATION_FAILED":
-      return "쓸 수 없는 글자가 들어 있어요";
-    case "UNAUTHENTICATED":
-      return "로그인이 끝났어요. 첫 화면에서 다시 로그인해 주세요";
-    default:
-      return "저장하지 못했어요. 잠시 뒤에 다시 해 주세요";
-  }
 }

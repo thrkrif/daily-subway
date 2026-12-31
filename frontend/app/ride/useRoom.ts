@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import type { ChatLine } from "@/api/chat";
 import type { Cabin } from "@/car/cabin";
 import { carNumberAt, toWorldX } from "@/car/layout";
 import type { ServerClock } from "@/car/serverClock";
@@ -18,12 +19,18 @@ type Options = {
   alone: boolean;
   cabin: RefObject<Cabin | null>;
   clock: ServerClock;
+  /** 탔다. 다시 연결했을 때도 부른다 */
+  onAboard(): void;
+  onChat(line: ChatLine, passengerId: string | null): void;
+  /** 하루가 끝나 지난 채팅이 지워졌다 */
+  onChatCleared(): void;
 };
 
 /** 방에 타서 다른 승객을 객차에 태우고, 내 움직임을 알린다 */
-export function useRoom({ room, alone, cabin, clock }: Options) {
+export function useRoom({ room, alone, cabin, clock, onAboard, onChat, onChatCleared }: Options) {
   const live = useRef<LiveConnection>(null);
   const [status, setStatus] = useState<LiveStatus | "connecting">("connecting");
+  const [myId, setMyId] = useState<string | null>(null);
   const [myName, setMyName] = useState<string | null>(null);
   const [people, setPeople] = useState<readonly Person[]>([]);
 
@@ -52,8 +59,10 @@ export function useRoom({ room, alone, cabin, clock }: Options) {
       myId = me.passengerId;
       const rest = others(message.passengers);
       car.setRiders(rest.map(toRider));
+      setMyId(myId);
       setMyName(me.name);
       setPeople(rest.map(toPerson));
+      onAboard();
     }
 
     function receive(message: ServerMessage) {
@@ -76,6 +85,12 @@ export function useRoom({ room, alone, cabin, clock }: Options) {
         case "renamed":
           if (message.passengerId === myId) return setMyName(message.name);
           return setPeople((now) => now.map((person) => (person.id === message.passengerId ? { ...person, name: message.name } : person)));
+        case "chat": {
+          const { id, publicId, name, content, sentAt, passengerId } = message;
+          return onChat({ id, publicId, name, content, sentAt }, passengerId);
+        }
+        case "chatCleared":
+          return onChatCleared();
         case "seatTaken":
           return car.refuseSeat(message.seat);
       }
@@ -92,10 +107,10 @@ export function useRoom({ room, alone, cabin, clock }: Options) {
       connection.leave();
       live.current = null;
     };
-  }, [room, alone, cabin, clock]);
+  }, [room, alone, cabin, clock, onAboard, onChat, onChatCleared]);
 
   const leave = useCallback(() => live.current?.leave(), []);
-  return { status, myName, people, leave };
+  return { status, myId, myName, people, leave };
 }
 
 /** 연결 통로에 있으면 몇 호차인지 정하지 않는다 */

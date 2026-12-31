@@ -1,3 +1,4 @@
+import type { ChatLine } from "@/api/chat";
 import type { Rider } from "@/car/cabin";
 import { toTileX, toTileY, toWorldX, toWorldZ } from "@/car/layout";
 
@@ -20,6 +21,8 @@ export type ServerMessage =
   | { type: "left"; passengerId: string }
   | { type: "moves"; items: Move[] }
   | { type: "renamed"; passengerId: string; publicId: string; name: string }
+  | ({ type: "chat"; passengerId: string | null } & ChatLine)
+  | { type: "chatCleared" }
   | { type: "seatTaken"; seat: number }
   | { type: "pong" };
 

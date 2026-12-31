@@ -56,9 +56,13 @@
 .offline { padding: var(--space-2xs) var(--space-sm); background: var(--color-ink); color: var(--color-plate); font-size: var(--text-sm); white-space: nowrap; }
 .offline:empty { display: none; }
 
-/* 다른 승객의 이름표 */
-.tags { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.tags span { position: absolute; top: 0; left: 0; padding: 0 var(--space-2xs); background: var(--color-plate); color: var(--color-ink); font-size: var(--text-xs); font-weight: 600; line-height: 1.5; white-space: nowrap; will-change: transform; }
+/* 승객 머리 위의 이름과 말풍선 */
+.overheads { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.overheads > div { position: absolute; top: 0; left: 0; display: grid; justify-items: center; gap: var(--space-3xs); will-change: transform; }
+.overheads > [data-talking] { z-index: 1; }
+.overheads span { padding: 0 var(--space-2xs); background: var(--color-plate); color: var(--color-ink); font-size: var(--text-xs); font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.overheads [data-far] > span { display: none; }
+.bubble { width: max-content; max-width: 13.5rem; padding: var(--space-2xs) var(--space-xs); border: 1px solid var(--color-ink); background: var(--color-plate); color: var(--color-ink); font-size: var(--text-sm); line-height: 1.4; overflow-wrap: anywhere; }
 
 /* 천장 LED */
 .guide { position: absolute; top: var(--space-md); left: var(--space-md); display: grid; grid-template-columns: minmax(0, 1fr); border: var(--rule-bar) solid var(--color-ink); background: var(--led-bg); }
@@ -132,7 +136,26 @@
 .empty h2 { font-size: var(--text-md); letter-spacing: -0.02em; }
 .empty p { color: var(--color-ink-2); font-size: var(--text-sm); }
 .empty button { margin-top: var(--space-xs); }
+/* 채팅: 대화만 움직이고 입력칸은 아래에 머문다 */
+.pane[data-tab="chat"] { gap: 0; padding: 0; overflow: visible; }
+.log { flex: 1; min-height: 0; padding: var(--space-md); overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; }
+.log:focus-visible { outline-offset: -2px; }
+.log ol { display: grid; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; }
+.who { font-size: var(--text-xs); font-weight: 700; }
+.who time { margin-left: var(--space-2xs); color: var(--color-muted); font: 500 var(--text-xs) var(--font-outlier); }
+.text { font-size: var(--text-sm); overflow-wrap: anywhere; }
 .logEmpty { color: var(--color-muted); font-size: var(--text-sm); }
+.more { padding: 0; border: 0; background: none; color: var(--color-ink-2); font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 0.16em; cursor: pointer; }
+.log > .more { display: block; margin: 0 auto var(--space-md); }
+.say { padding: var(--space-sm) var(--space-md) max(var(--space-sm), env(safe-area-inset-bottom)); border-top: var(--rule-hair) solid var(--color-rule); background: var(--color-plate); }
+.say form > div { display: flex; gap: var(--space-xs); }
+.say input { flex: 1; min-width: 0; min-height: 40px; padding: 0 var(--space-sm); border: var(--rule-bar) solid var(--color-ink); border-radius: 0; background: var(--color-plate); color: var(--color-ink); }
+.say input::placeholder { color: var(--color-muted); }
+.say form button { min-height: 40px; }
+.say form > p { margin-top: var(--space-xs); color: var(--color-error); font-size: var(--text-sm); }
+.say form > p:empty { display: none; }
+.askLogin { width: 100%; min-height: 40px; padding: 0 var(--space-sm); border: var(--rule-bar) solid var(--color-ink); background: var(--color-plate); color: var(--color-ink-2); text-align: left; cursor: pointer; }
+.askLogin:hover { background: var(--color-paper-2); }
 
 /* 내리기 인사 */
 .farewell { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; padding: var(--space-lg); background: color-mix(in oklab, var(--color-paper) 94%, transparent); animation: appear var(--dur-short) var(--ease-out); }
@@ -155,6 +178,8 @@
 /* 휴대폰: 내리기가 엄지가 닿는 도구 막대로 내려온다 */
 @media (max-width: 40rem) {
   .app[data-panel] { grid-template-rows: 56px minmax(0, 1fr) minmax(0, 42dvh); }
+  /* 채팅에는 대화와 자판이 들어갈 자리가 더 필요하다 */
+  .app[data-panel]:has([data-tab="chat"]) { grid-template-rows: 56px minmax(0, 1fr) minmax(0, 58dvh); }
   .bar { gap: var(--space-sm); }
   .room { padding-left: var(--space-sm); }
   .button.notPhone { display: none; }
@@ -192,7 +217,7 @@
 /* 눕힌 휴대폰: 세로가 짧아 패널이 다시 옆으로 간다 */
 @media (orientation: landscape) and (max-height: 32rem) {
   .app { grid-template-rows: 48px minmax(0, 1fr); }
-  .app[data-panel] { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 48px minmax(0, 1fr); }
+  .app[data-panel], .app[data-panel]:has([data-tab="chat"]) { grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: 48px minmax(0, 1fr); }
   .panel { border-top: 0; border-left: var(--rule-bar) solid var(--color-ink); }
   .dock { bottom: var(--space-xs); }
   .tool { min-height: 44px; }

@@ -13,11 +13,12 @@ type Props = {
   people: readonly Person[];
   /** 내 이름을 바꾸거나 로그인하는 자리 */
   me: ReactNode;
+  chat: ReactNode;
   onInvite(): void;
 };
 
 /** 참여자와 채팅 */
-export function Panel({ tab, onTabChange, carNumber, myName, people, me, onInvite }: Props) {
+export function Panel({ tab, onTabChange, carNumber, myName, people, me, chat, onInvite }: Props) {
   const tabList = useRef<HTMLDivElement>(null);
   const tabs: { id: PanelTab; label: ReactNode }[] = [
     { id: "people", label: <>참여자 <span className={styles.count}>{people.length + 1}</span></> },
@@ -52,8 +53,8 @@ export function Panel({ tab, onTabChange, carNumber, myName, people, me, onInvit
           </button>
         ))}
       </div>
-      <section className={styles.pane} role="tabpanel" id="pane" aria-labelledby={`tab-${tab}`}>
-        {tab === "people" ? <People {...{ carNumber, myName, people, me, onInvite }} /> : <Chat />}
+      <section className={styles.pane} data-tab={tab} role="tabpanel" id="pane" aria-labelledby={`tab-${tab}`}>
+        {tab === "people" ? <People {...{ carNumber, myName, people, me, onInvite }} /> : chat}
       </section>
     </aside>
   );
@@ -78,9 +79,4 @@ function People({ carNumber, myName, people, me, onInvite }: Pick<Props, "carNum
       )}
     </>
   );
-}
-
-/** 채팅은 T-017 에서 만든다 */
-function Chat() {
-  return <p className={styles.logEmpty}>채팅은 준비 중이에요.</p>;
 }
