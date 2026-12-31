@@ -11,7 +11,13 @@ import { createReporter } from "@/live/reporter";
 const REPORT_MS = 100;
 
 /** 나를 뺀 승객 */
-export type Person = { id: string; name: string; carNumber: number };
+export type Person = {
+  id: string;
+  /** 비회원이면 null */
+  publicId: string | null;
+  name: string;
+  carNumber: number;
+};
 
 type Options = {
   room: string;
@@ -115,7 +121,7 @@ export function useRoom({ room, alone, cabin, clock, onAboard, onChat, onChatCle
 
 /** 연결 통로에 있으면 몇 호차인지 정하지 않는다 */
 const carOf = ({ x }: Pick<Move, "x">) => carNumberAt(toWorldX(x));
-const toPerson = (passenger: Passenger): Person => ({ id: passenger.passengerId, name: passenger.name, carNumber: carOf(passenger) ?? 1 });
+const toPerson = (passenger: Passenger): Person => ({ id: passenger.passengerId, publicId: passenger.publicId, name: passenger.name, carNumber: carOf(passenger) ?? 1 });
 
 /** 칸을 옮긴 사람이 없으면 받은 배열을 그대로 돌려줘 화면을 다시 그리지 않는다 */
 function moveCars(people: readonly Person[], moves: readonly Move[]): readonly Person[] {

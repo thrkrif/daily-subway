@@ -13,12 +13,14 @@ type Props = {
   people: readonly Person[];
   /** 내 이름을 바꾸거나 로그인하는 자리 */
   me: ReactNode;
+  /** 차단한 사람 */
+  blocked: ReactNode;
   chat: ReactNode;
   onInvite(): void;
 };
 
 /** 참여자와 채팅 */
-export function Panel({ tab, onTabChange, carNumber, myName, people, me, chat, onInvite }: Props) {
+export function Panel({ tab, onTabChange, carNumber, myName, people, me, blocked, chat, onInvite }: Props) {
   const tabList = useRef<HTMLDivElement>(null);
   const tabs: { id: PanelTab; label: ReactNode }[] = [
     { id: "people", label: <>참여자 <span className={styles.count}>{people.length + 1}</span></> },
@@ -54,13 +56,13 @@ export function Panel({ tab, onTabChange, carNumber, myName, people, me, chat, o
         ))}
       </div>
       <section className={styles.pane} data-tab={tab} role="tabpanel" id="pane" aria-labelledby={`tab-${tab}`}>
-        {tab === "people" ? <People {...{ carNumber, myName, people, me, onInvite }} /> : chat}
+        {tab === "people" ? <People {...{ carNumber, myName, people, me, blocked, onInvite }} /> : chat}
       </section>
     </aside>
   );
 }
 
-function People({ carNumber, myName, people, me, onInvite }: Pick<Props, "carNumber" | "myName" | "people" | "me" | "onInvite">) {
+function People({ carNumber, myName, people, me, blocked, onInvite }: Omit<Props, "tab" | "onTabChange" | "chat">) {
   return (
     <>
       {me}
@@ -77,6 +79,7 @@ function People({ carNumber, myName, people, me, onInvite }: Pick<Props, "carNum
           <button type="button" className={`${styles.button} ${styles.ink}`} onClick={onInvite}>초대 링크 복사</button>
         </div>
       )}
+      {blocked}
     </>
   );
 }

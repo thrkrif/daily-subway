@@ -130,6 +130,7 @@
 .people li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); min-height: 44px; border-bottom: var(--rule-hair) solid var(--color-rule); }
 .name { font-weight: 700; }
 .where { color: var(--color-muted); font-size: var(--text-sm); }
+.blocked h2 { margin-bottom: var(--space-xs); font-size: var(--text-md); letter-spacing: -0.02em; }
 .guest { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); }
 .guest p { color: var(--color-ink-2); font-size: var(--text-sm); }
 .empty { display: grid; justify-items: start; gap: var(--space-xs); padding: var(--space-md); background: var(--color-paper-2); }
@@ -141,9 +142,16 @@
 .log { flex: 1; min-height: 0; padding: var(--space-md); overflow-y: auto; overflow-anchor: none; overscroll-behavior: contain; }
 .log:focus-visible { outline-offset: -2px; }
 .log ol { display: grid; gap: var(--space-sm); margin: 0; padding: 0; list-style: none; }
+.log li { position: relative; padding-right: var(--space-xl); }
 .who { font-size: var(--text-xs); font-weight: 700; }
 .who time { margin-left: var(--space-2xs); color: var(--color-muted); font: 500 var(--text-xs) var(--font-outlier); }
 .text { font-size: var(--text-sm); overflow-wrap: anywhere; }
+.lineMenu { position: absolute; top: 0; right: 0; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: var(--color-muted); font-size: var(--text-md); line-height: 1; cursor: pointer; }
+/* 보이는 크기보다 넓게 눌리게 한다 */
+.lineMenu::after { content: ""; position: absolute; inset: -4px -8px; }
+.lineMenu:hover { background: var(--color-paper-2); color: var(--color-ink); }
+.quote { margin: var(--space-sm) 0 0; padding: var(--space-xs) var(--space-sm); border-left: var(--rule-bar) solid var(--color-rule); overflow-wrap: anywhere; }
+.dialogNote:empty { display: none; }
 .logEmpty { color: var(--color-muted); font-size: var(--text-sm); }
 .more { padding: 0; border: 0; background: none; color: var(--color-ink-2); font-size: var(--text-sm); text-decoration: underline; text-underline-offset: 0.16em; cursor: pointer; }
 .log > .more { display: block; margin: 0 auto var(--space-md); }

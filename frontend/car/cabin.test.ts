@@ -140,6 +140,20 @@ describe("함께 탄 승객", () => {
     expect(ids(cabin)).not.toContain(npc.id);
   });
 
+  test("숨긴 승객은 보이지 않지만 자리는 차지하고, 풀면 다시 보인다", () => {
+    const onSeatTaken = vi.fn();
+    const cabin = createCabin({ npcCount: 0, onSeatTaken });
+    cabin.hideRiders(new Set(["a"]));
+    cabin.setRiders([rider("a", { seat: 3 }), rider("b")]);
+    expect(ids(cabin)).toEqual(["me", "b"]);
+
+    cabin.sitAt(3);
+    expect(onSeatTaken).toHaveBeenCalledOnce();
+
+    cabin.hideRiders(new Set());
+    expect(ids(cabin)).toEqual(["me", "a", "b"]);
+  });
+
   test("승객이 앉은 자리는 누르거나 버튼으로 앉을 수 없다", () => {
     const onSeatTaken = vi.fn();
     const cabin = createCabin({ npcCount: 0, onSeatTaken });

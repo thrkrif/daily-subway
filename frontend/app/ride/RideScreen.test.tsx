@@ -15,6 +15,8 @@ const member = vi.hoisted(() => ({ loadMe: vi.fn(), saveName: vi.fn(), logout: v
 vi.mock("@/api/me", () => member);
 const chat = vi.hoisted(() => ({ loadChat: vi.fn(), sendChat: vi.fn() }));
 vi.mock("@/api/chat", () => chat);
+const moderation = vi.hoisted(() => ({ reportChat: vi.fn(), loadBlocks: vi.fn(), block: vi.fn(), unblock: vi.fn() }));
+vi.mock("@/api/moderation", () => moderation);
 const live = vi.hoisted(() => ({ options: null as unknown, send: vi.fn(), leave: vi.fn() }));
 vi.mock("@/live/connection", () => ({
   connectRoom: (options: unknown) => {
@@ -52,6 +54,10 @@ beforeEach(() => {
   member.loadMe.mockReturnValue(new Promise(() => {}));
   chat.loadChat.mockReset().mockResolvedValue({ items: [], nextBefore: null });
   chat.sendChat.mockReset();
+  moderation.loadBlocks.mockReset().mockResolvedValue([]);
+  moderation.reportChat.mockReset();
+  moderation.block.mockReset();
+  moderation.unblock.mockReset();
 });
 
 test("3D 를 쓸 수 없는 브라우저에는 안내를 보여 준다", () => {
@@ -494,6 +500,106 @@ describe("함께 타기", () => {
       receive({ type: "chatCleared" });
 
       expect(chat.loadChat).toHaveBeenCalledTimes(3);
+    });
+  });
+
+  describe("신고와 차단", () => {
+    const rabbit = { publicId: "p1", name: "토끼" };
+    const said = { type: "chat" as const, id: 7, passengerId: "1111", ...rabbit, content: "나쁜 말", sentAt: "2026-12-31T00:10:00Z" };
+    const board = () => receive({ type: "welcome", passengerId: "me", resumeKey: "r", serverTime: "2026-12-31T00:00:00Z", passengers: [passenger("me"), { ...passenger("1111"), ...rabbit }, passenger("2222")] });
+    const openChat = async () => {
+      openOn(false);
+      board();
+      click(screen.getByRole("tab", { name: "채팅" }));
+      receive(said);
+      return screen.findByRole("button", { name: "토끼의 채팅 신고 또는 차단" });
+    };
+    const choose = (name: string) => click(within(screen.getByRole("dialog")).getByRole("button", { name }));
+    beforeEach(() => member.loadMe.mockResolvedValue({ publicId: "p", name: "깬 너구리", chatSuspendedUntil: null }));
+
+    test("신고하면 알려 주고, 이어서 차단할 수 있다", async () => {
+      click(await openChat());
+
+      choose("신고하기");
+
+      expect(await screen.findByText("신고했어요. 관리자가 확인할게요")).toBeTruthy();
+      expect(moderation.reportChat).toHaveBeenCalledWith(7);
+      expect(screen.queryByRole("button", { name: "신고하기" })).toBeNull();
+      expect(screen.getByRole("button", { name: "차단하기" })).toBeTruthy();
+    });
+
+    test.each([
+      [new ApiError(409, "ALREADY_REPORTED"), "이미 신고한 채팅이에요"],
+      [new ApiError(404, "NOT_FOUND"), "이미 지워진 채팅이에요"],
+      [new TypeError("끊김"), "신고하지 못했어요. 잠시 뒤에 다시 해 주세요"],
+    ])("신고가 거절된 까닭을 보인다: %s", async (error, text) => {
+      moderation.reportChat.mockRejectedValue(error);
+      click(await openChat());
+
+      choose("신고하기");
+
+      expect(await screen.findByText(text)).toBeTruthy();
+    });
+
+    test("차단하면 모습, 이름, 말풍선, 채팅이 모두 사라지고, 풀면 다시 보인다", async () => {
+      click(await openChat());
+
+      choose("차단하기");
+
+      expect(await screen.findByText("토끼님을 차단했어요")).toBeTruthy();
+      expect(moderation.block).toHaveBeenCalledWith("p1");
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(document.activeElement).toBe(screen.getByRole("region", { name: "오늘 채팅" }));
+      receive({ ...said, id: 8, content: "또 나쁜 말" });
+      expect(screen.queryAllByText(/나쁜 말/)).toEqual([]);
+      expect(ids()).toEqual(["me", "2222"]);
+
+      click(screen.getByRole("tab", { name: "참여자 2" }));
+      click(screen.getByRole("button", { name: "토끼 차단 풀기" }));
+
+      expect(await screen.findByText("토끼님의 차단을 풀었어요")).toBeTruthy();
+      expect(moderation.unblock).toHaveBeenCalledWith("p1");
+      expect(ids()).toEqual(["me", "1111", "2222"]);
+      expect(screen.queryByRole("heading", { name: "차단한 사람" })).toBeNull();
+      click(screen.getByRole("tab", { name: "채팅" }));
+      expect(within(screen.getByRole("tabpanel")).getByText("또 나쁜 말")).toBeTruthy();
+    });
+
+    test("전에 차단한 사람은 탈 때부터 보이지 않는다", async () => {
+      moderation.loadBlocks.mockResolvedValue([rabbit]);
+      openOn(false);
+      board();
+
+      await screen.findByRole("heading", { name: "차단한 사람" });
+
+      expect(ids()).toEqual(["me", "2222"]);
+      expect(rows()).toEqual(["승객 me (나)1호차", "승객 22221호차", "토끼풀기"]);
+    });
+
+    test("차단 목록을 불러오지 못하면 알리고 다시 불러온다", async () => {
+      moderation.loadBlocks.mockRejectedValueOnce(new TypeError("끊김")).mockResolvedValue([rabbit]);
+      openOn(false);
+      board();
+
+      click(await screen.findByRole("button", { name: "다시 불러오기" }));
+
+      expect(await screen.findByRole("heading", { name: "차단한 사람" })).toBeTruthy();
+    });
+
+    test("비회원이 누르면 로그인 안내가 나오고, 내 채팅에는 버튼이 없다", async () => {
+      member.loadMe.mockResolvedValue(null);
+      click(await openChat());
+      expect(within(screen.getByRole("dialog")).getByRole("link", { name: "카카오 로그인" })).toBeTruthy();
+      expect(moderation.loadBlocks).not.toHaveBeenCalled();
+
+      cleanup();
+      member.loadMe.mockResolvedValue({ publicId: "p1", name: "토끼", chatSuspendedUntil: null });
+      openOn(false);
+      board();
+      click(screen.getByRole("tab", { name: "채팅" }));
+      receive(said);
+      await screen.findByRole("textbox", { name: "메시지" });
+      expect(screen.queryByRole("button", { name: /신고 또는 차단/ })).toBeNull();
     });
   });
 

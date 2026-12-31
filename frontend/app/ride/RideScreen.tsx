@@ -2,9 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import type { ChatLine } from "@/api/chat";
+import type { Blocked } from "@/api/moderation";
 import { createCabin, type Cabin } from "@/car/cabin";
 import { canDraw3d, createCarEngine, type CarEngine, type Measure, type Quality } from "@/car/engine";
 import { DEFAULT_CHOICE, type OutsideChoice } from "@/car/outside/choice";
@@ -13,6 +14,7 @@ import { line2 } from "@/lines/lines";
 import { LoginDialog } from "../_member/LoginDialog";
 import { rememberRoom } from "../_member/returning";
 import { useMe } from "../_member/useMe";
+import { BlockList } from "./BlockList";
 import { ChatPane } from "./chat/ChatPane";
 import { useBubbles } from "./chat/useBubbles";
 import { useChat } from "./chat/useChat";
@@ -30,6 +32,7 @@ import { RideHeader } from "./RideHeader";
 import { loadNpcCount, loadQuality, loadScenery, loadWeather, NPC_COUNTS, saveNpcCount, saveQuality, saveScenery, saveWeather } from "./settings";
 import { SoundMenu } from "./SoundMenu";
 import { StationGuide } from "./StationGuide";
+import { useBlocks } from "./useBlocks";
 import { useNotice } from "./useNotice";
 import { useRoom } from "./useRoom";
 import { useSound } from "./useSound";
@@ -117,8 +120,13 @@ function Ride() {
     return () => newEngine.dispose();
   }, [clock, crowd, showCarNotice, showToast, sound]);
 
-  const chat = useChat(ROOM);
-  const { refresh, hear } = chat;
+  const blocks = useBlocks(me);
+  const allChat = useChat(ROOM);
+  const { refresh, hear } = allChat;
+  const chat = useMemo(() => {
+    const shown = (lines: readonly ChatLine[]) => lines.filter(({ publicId }) => !blocks.ids.has(publicId));
+    return { ...allChat, lines: shown(allChat.lines), heard: shown(allChat.heard) };
+  }, [allChat, blocks.ids]);
   const { bubbles, say } = useBubbles();
   const chatInput = useRef<HTMLInputElement>(null);
   const onChat = useCallback((line: ChatLine, passengerId: string | null) => {
@@ -127,9 +135,13 @@ function Ride() {
   }, [hear, say]);
 
   // 객차를 만든 뒤에 타야 하므로 위의 효과보다 아래에 둔다
-  const { status, myId, myName, people, leave } = useRoom({
+  const { status, myId, myName, people: everyone, leave } = useRoom({
     room: ROOM, alone: crowd !== null, cabin, clock, onAboard: refresh, onChat, onChatCleared: refresh,
   });
+
+  const people = useMemo(() => everyone.filter(({ publicId }) => !blocks.ids.has(publicId)), [everyone, blocks.ids]);
+  const hidden = everyone.filter(({ publicId }) => blocks.ids.has(publicId)).map(({ id }) => id).join();
+  useEffect(() => cabin.current?.hideRiders(new Set(hidden.split(","))), [hidden]);
 
   useEffect(() => cabin.current?.setNpcCount(crowd ?? npcCount), [crowd, npcCount]);
   useEffect(() => engine.current?.setView(atWindow ? "window" : view), [view, atWindow]);
@@ -177,6 +189,22 @@ function Ride() {
   async function saveMyName(name: string) {
     await rename(name);
     showToast("이름을 바꿨어요");
+  }
+
+  async function blockPerson(person: Blocked) {
+    await blocks.add(person);
+    showToast(`${person.name}님을 차단했어요`);
+  }
+
+  async function unblockPerson(person: Blocked) {
+    try {
+      await blocks.remove(person);
+      showToast(`${person.name}님의 차단을 풀었어요`);
+      // 누른 버튼이 사라지므로 초점을 탭으로 옮긴다
+      document.getElementById("tab-people")?.focus();
+    } catch {
+      showToast("차단을 풀지 못했어요. 잠시 뒤에 다시 해 주세요");
+    }
   }
 
   const askLogin = () => setLoginOpen(true);
@@ -313,7 +341,8 @@ function Ride() {
           onTabChange={setTab}
           onInvite={copyInvite}
           me={<MyName me={me} onRename={saveMyName} onLogin={askLogin} />}
-          chat={<ChatPane chat={chat} me={me} input={chatInput} onRename={saveMyName} onLogin={askLogin} />}
+          blocked={<BlockList items={blocks.items} failed={blocks.failed} onRetry={blocks.load} onUnblock={unblockPerson} />}
+          chat={<ChatPane chat={chat} me={me} input={chatInput} onRename={saveMyName} onLogin={askLogin} onBlock={blockPerson} />}
         />
       )}
       <ol role="log" aria-label="새 채팅" className="visually-hidden">
