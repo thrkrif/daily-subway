@@ -4,16 +4,22 @@ import { SIDES } from "../layout";
 import { hash } from "../random";
 import type { TrainClock } from "../trainClock";
 import { createFacades, createWalls } from "./buildings";
+import type { RiverEvent } from "./choice";
+import { createCover } from "./cover";
+import { createFalling } from "./falling";
 import { createLandmarks } from "./landmarks";
-import { PALETTES, type Phase } from "./phase";
+import type { Phase } from "./phase";
 import { createPlatforms } from "./platform";
+import { createRainbow } from "./rainbow";
 import type { Railway } from "./railway";
 import type { RideState } from "./ride";
 import { buildBlocks, buildFarShore, buildLand, buildRailPost, buildRooftop, buildShoreLamp, buildTree, buildViaduct } from "./shapes";
+import { createShow } from "./show";
 import { createSky, type SkyFrame } from "./sky";
 import { createStrip, type StripOptions } from "./strip";
 import { buildingAt, KINDS, LAND, ROWS, shoreTreeAt, TREE_LINES, treeAt, type Tree } from "./town";
 import { createReflection, createWater } from "./water";
+import type { Palette } from "./weather";
 
 const colors = (codes: string[]) => codes.map((code) => new THREE.Color(code));
 const LEAF_COLORS = colors(["#7fa673", "#93b27c", "#6d9670", "#a3b57a"]);
@@ -29,32 +35,36 @@ const RIVER_REACH = 1000;
 
 const pick = <T>(list: readonly T[], random: number) => list[Math.floor(random * list.length)];
 
-export type OutsideOptions = { line: LoopLine; clock: TrainClock; railway: Railway; lit: THREE.Material; doorTravel: number };
+export type OutsideOptions = { line: LoopLine; clock: TrainClock; railway: Railway; doorTravel: number };
 
 /** 강물에 비치거나, 한강 풍경에서 감출 것을 구분해 적은 칸 */
 type SceneStrip = StripOptions & { onLand?: boolean; mirrored?: boolean };
 
 /** 창밖 풍경. 선로 위 위치만으로 정해지므로 같은 방 승객은 같은 풍경을 본다(ARCHITECTURE 4.5) */
-export function createOutside({ line, clock, railway, lit, doorTravel }: OutsideOptions) {
+export function createOutside({ line, clock, railway, doorTravel }: OutsideOptions) {
   const group = new THREE.Group();
-  const plain = () => new THREE.MeshBasicMaterial({ vertexColors: true });
+  const cover = createCover();
+  const plain = () => cover.apply(new THREE.MeshBasicMaterial({ vertexColors: true }));
   const structure = plain(), leaf = plain(), ground = plain();
   /** 해가 지면 켜지는 불빛 */
   const glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   const facades = createFacades();
-  const walls = createWalls(facades);
+  const walls = createWalls(facades, cover);
   const sky = createSky();
   const water = createWater(sky.toSun);
   const reflection = createReflection();
-  const landmarks = createLandmarks(railway, { structure, glow }, facades);
-  const platforms = createPlatforms(lit, line.stations);
+  const landmarks = createLandmarks(railway, { structure, glow }, facades, cover);
+  const platforms = createPlatforms(cover.apply(new THREE.MeshLambertMaterial({ vertexColors: true })), line.stations);
+  const rainbow = createRainbow(), falling = createFalling(), show = createShow();
 
   const farShore = new THREE.Mesh(buildFarShore(), structure);
   const strips = describeStrips().map(({ onLand = false, mirrored = false, ...options }) => ({ ...createStrip(railway.length, options), onLand, mirrored }));
   reflection.add(farShore, ...strips.filter((strip) => strip.mirrored).map((strip) => strip.mesh), ...landmarks.meshes);
   group.add(sky.group, platforms.group, water.mesh, reflection.group, new THREE.Mesh(buildViaduct(), structure), farShore);
   group.add(...strips.map((strip) => strip.mesh), ...landmarks.meshes);
-  let reflects = true;
+  group.add(rainbow.mesh, falling.points, ...show.inSky);
+  reflection.group.add(...show.inWater);
+  let highQuality = true;
 
   function describeStrips(): SceneStrip[] {
     const blocks = buildBlocks(), tree = buildTree(), rooftop = buildRooftop(), post = buildRailPost();
@@ -114,8 +124,10 @@ export function createOutside({ line, clock, railway, lit, doorTravel }: Outside
 
   return {
     group,
-    setPhase(phase: Phase) {
-      const palette = PALETTES[phase];
+    setPalette(phase: Phase, palette: Palette) {
+      cover.setPalette(palette);
+      rainbow.setOpacity(palette.rainbow);
+      falling.set(palette.falling);
       sky.setPalette(palette, phase === "night");
       walls.setPhase(phase, palette.building);
       water.setPalette(palette);
@@ -125,11 +137,13 @@ export function createOutside({ line, clock, railway, lit, doorTravel }: Outside
       leaf.color.set(palette.tree);
       structure.color.set(palette.structure);
     },
-    /** 강물에 비친 모습을 그릴지 */
-    setReflection(on: boolean) {
-      reflects = on;
+    /** 화질. 낮으면 강물에 비친 모습을 빼고 눈과 비를 줄인다 */
+    setHighQuality(high: boolean) {
+      highQuality = high;
+      falling.setLight(!high);
     },
-    update(ride: RideState, nextStation: number, frame: SkyFrame) {
+    /** 한강 행사가 열리면 그 빛을 돌려준다 */
+    update(ride: RideState, nextStation: number, event: RiverEvent, frame: SkyFrame) {
       const { track, river } = ride;
       const cruising = river !== null;
       for (const strip of strips) {
@@ -139,11 +153,16 @@ export function createOutside({ line, clock, railway, lit, doorTravel }: Outside
       platforms.group.visible = !cruising;
       platforms.update(nextStation, (station) => railway.distance(track, clock.stationTracks[station]), ride.doors * doorTravel);
       sky.update(frame);
+      rainbow.update(frame);
+      falling.update(ride, frame);
       landmarks.move(ride, frame.time);
       water.flow(frame.time, track);
       water.mesh.visible = cruising || railway.rivers.some(({ middle }) => Math.abs(railway.distance(middle, track)) < RIVER_REACH);
-      reflection.group.visible = reflects && water.mesh.visible;
+      const flash = show.play(cruising ? event : "none", frame);
+      water.setFlash(flash, frame.camera.position);
+      reflection.group.visible = highQuality && water.mesh.visible;
       if (reflection.group.visible) reflection.follow();
+      return flash;
     },
     /** 건물 사이로 들어오는 햇빛의 비율. 한강에서는 가리는 것이 없다 */
     sunlight({ track, river }: RideState) {

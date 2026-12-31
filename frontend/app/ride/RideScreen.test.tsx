@@ -1,10 +1,10 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { EngineOptions } from "@/car/engine";
 import { RideScreen } from "./RideScreen";
 
 const push = vi.hoisted(() => vi.fn());
-const car = vi.hoisted(() => ({ supported: true, options: null as unknown, setView: vi.fn(), setQuality: vi.fn(), setTimeOfDay: vi.fn(), setScenery: vi.fn(), dispose: vi.fn() }));
+const car = vi.hoisted(() => ({ supported: true, options: null as unknown, setView: vi.fn(), setQuality: vi.fn(), setOutside: vi.fn(), dispose: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/car/engine", () => ({
   canDraw3d: () => car.supported,
@@ -125,25 +125,36 @@ test("설정에서 고른 배경 승객 수가 바로 바뀌고 기기에 남는
   expect(screen.queryByRole("radio", { name: "20명" })).toBeNull();
 });
 
-test("창밖 시간대는 실시간으로 시작하고, 고르면 바로 바뀐다", () => {
-  openOn(false);
-  expect(car.setTimeOfDay).toHaveBeenLastCalledWith("auto");
+describe("창밖", () => {
+  const pick = (name: string) => click(screen.getByRole("radio", { name }));
 
-  click(screen.getByRole("button", { name: "설정" }));
-  click(screen.getByRole("radio", { name: "밤" }));
+  test("풍경과 날씨는 기기에 남고, 시간대와 행사는 남지 않는다", () => {
+    openOn(false);
+    expect(car.setOutside).toHaveBeenLastCalledWith({ scenery: "live", event: "none", timeOfDay: "auto", weather: "clear" });
 
-  expect(car.setTimeOfDay).toHaveBeenLastCalledWith("night");
-});
+    click(screen.getByRole("button", { name: "설정" }));
+    pick("잠실 한강");
+    pick("비");
+    pick("밤");
+    pick("드론쇼");
+    expect(car.setOutside).toHaveBeenLastCalledWith({ scenery: "jamsil", event: "drones", timeOfDay: "night", weather: "rain" });
 
-test("고른 창밖 풍경은 바로 바뀌고 기기에 남는다", () => {
-  openOn(false);
-  expect(car.setScenery).toHaveBeenLastCalledWith("live");
+    cleanup();
+    openOn(false);
+    expect(car.setOutside).toHaveBeenLastCalledWith({ scenery: "jamsil", event: "none", timeOfDay: "auto", weather: "rain" });
+  });
 
-  click(screen.getByRole("button", { name: "설정" }));
-  click(screen.getByRole("radio", { name: "잠실 한강" }));
+  test("행사를 고르면 풍경과 시간대도 화면에서 함께 바뀐다", () => {
+    vi.setSystemTime(new Date("2026-12-31T12:00:00+09:00"));
+    openOn(false);
+    click(screen.getByRole("button", { name: "설정" }));
 
-  expect(car.setScenery).toHaveBeenLastCalledWith("jamsil");
-  expect(localStorage.getItem("subway.scenery")).toBe("jamsil");
+    pick("불꽃놀이");
+
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "당산 한강" }).checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "밤" }).checked).toBe(true);
+    vi.useRealTimers();
+  });
 });
 
 test("초대 링크에는 방만 담는다", async () => {

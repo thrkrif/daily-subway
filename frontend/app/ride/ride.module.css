@@ -33,7 +33,7 @@
 
 /* 설정 */
 .settings { position: relative; display: grid; }
-.settingsMenu { position: absolute; top: calc(100% + var(--space-xs)); right: 0; z-index: var(--z-dropdown); display: grid; gap: var(--space-sm); width: max-content; max-width: min(19rem, calc(100vw - 2 * var(--space-sm))); padding: var(--space-sm); border: var(--rule-bar) solid var(--color-ink); background: var(--color-plate); }
+.settingsMenu { position: absolute; top: calc(100% + var(--space-xs)); right: 0; z-index: var(--z-dropdown); display: grid; gap: var(--space-sm); width: max-content; max-width: min(21rem, calc(100vw - 2 * var(--space-sm))); max-height: calc(100dvh - 72px); padding: var(--space-sm); overflow-y: auto; border: var(--rule-bar) solid var(--color-ink); background: var(--color-plate); }
 .settingsMenu fieldset { display: flex; flex-wrap: wrap; gap: var(--space-3xs); margin: 0; padding: 0; border: 0; }
 .settingsMenu legend { width: 100%; padding: 0 0 var(--space-3xs); color: var(--color-muted); font-size: var(--text-xs); }
 .settingsMenu label { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-md); border: 1px solid var(--color-rule); font-size: var(--text-sm); white-space: nowrap; }

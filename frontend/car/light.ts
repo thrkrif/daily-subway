@@ -1,11 +1,12 @@
 import * as THREE from "three";
-import type { Palette } from "./outside/phase";
+import type { Palette } from "./outside/weather";
 
 const SHADOW_WIDTH = 28;
 
 /** 창으로 드는 해(밤에는 달)와 객차 안의 등 */
 export function createLight() {
   const group = new THREE.Group();
+  const insideColor = new THREE.Color();
   const inside = new THREE.HemisphereLight("#ffffff", "#e4dfd6");
   const sun = new THREE.DirectionalLight();
   let fullSun = 0;
@@ -24,8 +25,14 @@ export function createLight() {
     setPalette(palette: Palette) {
       sun.color.set(palette.sun.color);
       fullSun = palette.sun.intensity;
-      inside.color.set(palette.inside.color);
+      insideColor.set(palette.inside.color);
+      inside.color.copy(insideColor);
       inside.intensity = palette.inside.intensity;
+    },
+    /** 불꽃의 빛이 객차 안을 옅게 물들인다 */
+    setFlash(color: THREE.Color | null) {
+      inside.color.copy(insideColor);
+      if (color) inside.color.lerp(color, 0.1);
     },
     /** `share` 는 건물에 가리지 않고 들어오는 햇빛의 비율 */
     setSunlight(share: number, dt: number) {

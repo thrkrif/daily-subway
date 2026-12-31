@@ -27,7 +27,8 @@ export type CarBody = {
   repaintSigns(): void;
 };
 
-export function createCarBody(lit: THREE.Material): CarBody {
+/** @param film 유리창에 덧씌우는 빗방울과 성에 */
+export function createCarBody(lit: THREE.Material, film: THREE.Material): CarBody {
   const group = new THREE.Group();
   const glass = new THREE.MeshBasicMaterial({ color: "#d9ecf7", transparent: true, opacity: 0.16, depthWrite: false });
   // 감춘 벽도 그림자는 남긴다. 그림자까지 없애면 객차 안이 바깥처럼 밝아진다
@@ -55,13 +56,21 @@ export function createCarBody(lit: THREE.Material): CarBody {
   solid(shape.buildCeiling(), walls.top);
   walls.top.add(new THREE.Mesh(shape.buildLamps(), new THREE.MeshBasicMaterial({ vertexColors: true })));
 
+  /** 유리와, 그 바로 바깥의 막 */
+  const addGlass = (geometry: THREE.BufferGeometry, side: Side, parent: THREE.Object3D) => {
+    const outer = new THREE.Mesh(geometry, film);
+    outer.position.z = side * 0.012;
+    outer.renderOrder = 3;
+    parent.add(new THREE.Mesh(geometry, glass), outer);
+  };
+
   const doors = SIDES.flatMap((side) => {
     solid(shape.buildSideWall(side), wallAt(side));
-    wallAt(side).add(new THREE.Mesh(shape.buildSideGlass(side), glass));
+    addGlass(shape.buildSideGlass(side), side, wallAt(side));
     return ([0, 1] as const).map((half) => {
       const leaf = new THREE.Group();
       solid(shape.buildDoorLeaves(side, half), leaf);
-      leaf.add(new THREE.Mesh(shape.buildDoorGlass(side, half), glass));
+      addGlass(shape.buildDoorGlass(side, half), side, leaf);
       wallAt(side).add(leaf);
       return { leaf, side, direction: half ? 1 : -1 };
     });

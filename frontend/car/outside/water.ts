@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { hash } from "../random";
-import type { Palette } from "./phase";
 import { WATER } from "./shapes";
+import { STAGE_Z, type Flash } from "./stage";
+import type { Palette } from "./weather";
 
 const SIZE = 256;
 /** 물결 무늬가 이 거리마다 되풀이된다. 셰이더의 세 무늬 크기로 모두 나누어떨어져야 한다 */
@@ -46,14 +47,23 @@ export function createWater(toSun: THREE.Vector3) {
   const color = () => ({ value: new THREE.Color() });
   const uniforms = {
     waves: { value: waves }, deep: color(), low: color(), top: color(), sun: color(), toSun: { value: toSun },
-    time: { value: 0 }, shift: { value: 0 }, glint: { value: 1 }, near: { value: 110 }, far: { value: 560 },
+    time: { value: 0 }, shift: { value: 0 }, glint: { value: 1 }, near: { value: 0 }, far: { value: 0 },
+    ripples: { value: 1 }, rain: { value: false }, flash: color(), toFlash: { value: new THREE.Vector2(0, -1) },
   };
   const material = new THREE.ShaderMaterial({
     transparent: true,
     uniforms,
     vertexShader: "varying vec3 at; void main() { vec4 p = modelMatrix * vec4(position, 1.); at = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }",
     fragmentShader: `
-      uniform sampler2D waves; uniform vec3 deep, low, top, sun, toSun; uniform float time, shift, glint, near, far; varying vec3 at;
+      uniform sampler2D waves; uniform vec3 deep, low, top, sun, toSun; uniform float time, shift, glint, near, far, ripples;
+      uniform bool rain; uniform vec3 flash; uniform vec2 toFlash; varying vec3 at;
+      // 빗방울이 떨어진 자리에서 퍼지는 동그라미
+      float ring(vec2 p) {
+        vec2 cell = floor(p), f = fract(p) - .5;
+        float seed = fract(sin(dot(cell, vec2(12.71, 31.17))) * 437.58), age = fract(time * .55 + seed * 7.);
+        f += (vec2(seed, fract(seed * 17.)) - .5) * .4;
+        return smoothstep(.05, 0., abs(length(f) - age * .3)) * (1. - age) * step(.35, seed);
+      }
       void main() {
         vec2 p = at.xz + vec2(shift, 0.);
         float away = distance(cameraPosition, at);
@@ -61,7 +71,7 @@ export function createWater(toSun: THREE.Vector3) {
         vec3 a = texture2D(waves, p / vec2(80., 40.) + vec2(time * .006, time * .011)).xyz;
         vec3 b = texture2D(waves, p / vec2(32., 16.) + vec2(-time * .017, time * .012)).xyz;
         vec3 c = texture2D(waves, p / vec2(10., 5.) + vec2(time * .03, -time * .041)).xyz;
-        vec2 slope = (a.xy - .5) * .55 + (b.xy - .5) * .75 + (c.xy - .5) * .6 * smoothstep(150., 25., away);
+        vec2 slope = ((a.xy - .5) * .55 + (b.xy - .5) * .75 + (c.xy - .5) * .6 * smoothstep(150., 25., away)) * ripples;
         vec3 normal = normalize(vec3(-slope.x * .55, 1., -slope.y * .85));
         vec3 toEye = normalize(cameraPosition - at);
         vec3 bounced = reflect(-toEye, normal);
@@ -78,6 +88,8 @@ export function createWater(toSun: THREE.Vector3) {
         float shine = pow(max(dot(normalize(vec3(bounced.x, abs(bounced.y), bounced.z)), disc), 0.), 90.);
         float spark = smoothstep(.56, .7, b.z * .55 + c.z * .45 + .06 * sin(time * 2. + c.x * 30.));
         color += sun * glint * (shine * .55 + lane * (.16 + spark * 1.1) * smoothstep(12., 60., away));
+        if (rain) color += low * .8 * (ring(p * .42) + ring(p * .27 + 3.7)) * smoothstep(95., 18., away);
+        color += flash * pow(max(dot(toFlash, ahead), 0.), 70.) * (.14 + spark * .7) * smoothstep(10., 60., away);
         color = mix(color, low, smoothstep(near, far, away));
         gl_FragColor = vec4(color, mix(.93, .6, clamp(mirror * 1.7, 0., 1.)));
         #include <colorspace_fragment>
@@ -93,10 +105,20 @@ export function createWater(toSun: THREE.Vector3) {
       uniforms.top.value.set(palette.sky.top);
       uniforms.sun.value.set(palette.disc.color);
       uniforms.glint.value = palette.water.glint;
+      uniforms.near.value = palette.fog.near;
+      uniforms.far.value = palette.fog.far;
+      uniforms.ripples.value = palette.ripples.strength;
+      uniforms.rain.value = palette.ripples.rain;
     },
     flow(time: number, track: number) {
       uniforms.time.value = time % 3600;
       uniforms.shift.value = track % REPEAT;
+    },
+    /** 한강 행사의 빛이 물 위에 길게 비친다 */
+    setFlash(flash: Flash | null, eye: THREE.Vector3) {
+      if (!flash) return void uniforms.flash.value.setRGB(0, 0, 0);
+      uniforms.flash.value.copy(flash.color);
+      uniforms.toFlash.value.set(flash.x - eye.x, STAGE_Z - eye.z).normalize();
     },
     dispose: () => waves.dispose(),
   };
