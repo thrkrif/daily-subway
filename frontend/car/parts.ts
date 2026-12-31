@@ -16,6 +16,34 @@ export function merge(geometries: THREE.BufferGeometry[]): THREE.BufferGeometry 
   return merged;
 }
 
+/**
+ * 합친 도형을 길이 방향으로 `width` 마다 나눈다. 객차는 길어서, 나눠 두면 화면 밖의 조각을 그리지 않는다.
+ * 삼각형은 자르지 않고 가운데가 있는 조각에 넣는다.
+ */
+export function splitAlongX(geometry: THREE.BufferGeometry, width: number): THREE.BufferGeometry[] {
+  const { position } = geometry.attributes;
+  const pieces = new Map<number, number[]>();
+  for (let i = 0; i < position.count; i += 3) {
+    const piece = Math.floor((position.getX(i) + position.getX(i + 1) + position.getX(i + 2)) / 3 / width);
+    const corners = pieces.get(piece);
+    if (corners) corners.push(i, i + 1, i + 2);
+    else pieces.set(piece, [i, i + 1, i + 2]);
+  }
+  const split = [...pieces.values()].map((corners) => {
+    const part = new THREE.BufferGeometry();
+    for (const [name, { array, itemSize }] of Object.entries(geometry.attributes)) {
+      const values = new Float32Array(corners.length * itemSize);
+      corners.forEach((from, to) => {
+        for (let k = 0; k < itemSize; k++) values[to * itemSize + k] = array[from * itemSize + k];
+      });
+      part.setAttribute(name, new THREE.BufferAttribute(values, itemSize));
+    }
+    return part;
+  });
+  geometry.dispose();
+  return split;
+}
+
 /** 이보다 작게 깎은 모서리는 둥근 정도가 보이지 않아 한 번만 꺾는다 */
 const SMALL_RADIUS = 0.04;
 
@@ -36,7 +64,7 @@ function copyOf(name: string, sizes: readonly number[], make: () => THREE.Buffer
 /** 원점에 놓인, 모서리가 둥근 상자 */
 export function roundedBox(w: number, h: number, d: number, radius: number): THREE.BufferGeometry {
   const r = Math.min(radius, w / 2.01, h / 2.01, d / 2.01);
-  return copyOf("box", [w, h, d, r], () => new RoundedBoxGeometry(w, h, d, radius < SMALL_RADIUS ? 1 : 3, r));
+  return copyOf("box", [w, h, d, r], () => new RoundedBoxGeometry(w, h, d, radius < SMALL_RADIUS ? 1 : 2, r));
 }
 
 /** 색이 다른 도형을 한 번에 그리려고 색을 꼭짓점에 넣어 모은다. */

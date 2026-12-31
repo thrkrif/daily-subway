@@ -3,6 +3,7 @@ import * as shape from "./carGeometry";
 import type { InsideMaterials } from "./insideMaterial";
 import { BENCHES, CAR_TILES, DOORS, SIDES, toWorldX, type Side } from "./layout";
 import type { StationSign } from "./guide";
+import { splitAlongX } from "./parts";
 import { createScreens, SCREEN_LIFT } from "./screens";
 import { buildSeats, buildPartitions } from "./seatGeometry";
 import { createSign, SIGN_FONT } from "./sign";
@@ -12,6 +13,9 @@ import { buildDoorGlass, buildDoorLeaves, buildSideGlass, buildSideWall, onHeade
 
 /** 문이 다 열렸을 때 한 짝이 밀려난 거리 */
 export const DOOR_TRAVEL = 0.66;
+
+/** 도형이 많은 의자와 벽을 나누는 길이 */
+const PIECE = 6;
 
 export type CarBody = {
   group: THREE.Group;
@@ -51,12 +55,14 @@ export function createCarBody(inside: InsideMaterials, film: THREE.Material): Ca
     parent.add(mesh);
   };
 
+  const solidPieces = (geometry: THREE.BufferGeometry, parent: THREE.Object3D) => splitAlongX(geometry, PIECE).forEach((piece) => solid(piece, parent));
+
   const outdoors = new THREE.MeshLambertMaterial({ vertexColors: true });
   solid(shape.buildShell(), group, true, outdoors);
   solid(shape.buildNeighbors(), group, false, outdoors);
   solid(shape.buildFloor(), group, true, inside.floor);
   solid(shape.buildDoorsteps(), group, false);
-  solid(buildSeats(), group);
+  solidPieces(buildSeats(), group);
   solid(shape.buildInnerEnds(), group);
   group.add(new THREE.Mesh(buildFloorShadows(), createSoftShadowMaterial()));
   solid(shape.buildOuterEnd(-1), walls.left);
@@ -73,7 +79,7 @@ export function createCarBody(inside: InsideMaterials, film: THREE.Material): Ca
   };
 
   const doors = SIDES.flatMap((side) => {
-    solid(buildSideWall(side), wallAt(side));
+    solidPieces(buildSideWall(side), wallAt(side));
     addGlass(buildSideGlass(side), side, wallAt(side));
     const partitions = new THREE.Mesh(buildPartitions(side), inside.clear);
     partitions.renderOrder = 4;

@@ -1,5 +1,6 @@
+import type * as THREE from "three";
 import { expect, test } from "vitest";
-import { Parts, roundedBox } from "./parts";
+import { Parts, roundedBox, splitAlongX } from "./parts";
 
 test("같은 상자를 여러 번 놓아도 서로 옮기거나 칠하지 않는다", () => {
   const first = new Parts().box([0, 1], [0, 1], [0, 1], "#ff0000", 0.05).build();
@@ -15,4 +16,21 @@ test("같은 상자를 여러 번 놓아도 서로 옮기거나 칠하지 않는
 
 test("베낀 상자는 다시 계산하지 않는 가벼운 도형이다", () => {
   expect(roundedBox(1, 1, 1, 0.05).type).toBe("BufferGeometry");
+});
+
+test("길이 방향으로 나눠도 삼각형이 빠지거나 겹치지 않고, 조각은 제자리에 있다", () => {
+  const build = () => new Parts().box([-9, -7], [0, 1], [0, 1], "#ff0000").box([-1, 0], [0, 1], [0, 1], "#00ff00").box([5, 7], [0, 1], [0, 1], "#0000ff").build();
+  const corners = (geometry: THREE.BufferGeometry) => {
+    const { position, color } = geometry.attributes;
+    return Array.from({ length: position.count }, (_, i) => [position.getX(i), position.getY(i), position.getZ(i), color.getX(i), color.getZ(i)].join());
+  };
+
+  const pieces = splitAlongX(build(), 6);
+
+  expect(pieces.flatMap(corners).sort()).toEqual(corners(build()).sort());
+  expect(pieces.length).toBeGreaterThan(2);
+  for (const piece of pieces) {
+    piece.computeBoundingBox();
+    expect(piece.boundingBox!.max.x - piece.boundingBox!.min.x).toBeLessThanOrEqual(8);
+  }
 });
