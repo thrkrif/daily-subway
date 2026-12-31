@@ -26,6 +26,8 @@ export type TrainState = {
 export type TrainClock = {
   loopSeconds: number;
   loopLength: number;
+  /** 역마다 첫 역에서 잰 선로 위 위치 */
+  stationTracks: readonly number[];
   at(epochMillis: number): TrainState;
 };
 
@@ -88,7 +90,7 @@ export function createTrainClock(line: Pick<LoopLine, "stations" | "run">): Trai
     };
   }
 
-  return { loopSeconds, loopLength, at };
+  return { loopSeconds, loopLength, stationTracks: segments.map((segment) => segment.startTrack), at };
 }
 
 /** 서고 1초 뒤부터 1초 동안 열리고, 떠나기 1.2초 전에 다 닫힌다. */

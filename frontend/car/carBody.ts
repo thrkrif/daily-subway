@@ -11,13 +11,15 @@ const ADS = [
 ];
 
 /** 문이 다 열렸을 때 한 짝이 밀려난 거리 */
-const DOOR_TRAVEL = 0.66;
+export const DOOR_TRAVEL = 0.66;
 
 export type CarBody = {
   group: THREE.Group;
   /** 0 은 닫힘, 1 은 다 열림 */
   openDoors(amount: number): void;
   setGuide(text: string): void;
+  /** 유리창이 뿌연 정도 */
+  setGlass(opacity: number): void;
   /** `lean` 은 출발과 정차로 쏠린 각도, `wobble` 은 달릴 때의 떨림(0~1) */
   swingStraps(time: number, lean: number, wobble: number): void;
   hideWalls(hidden: Record<WallKey, boolean>): void;
@@ -124,6 +126,9 @@ export function createCarBody(lit: THREE.Material): CarBody {
       if (text === guide) return;
       guide = text;
       led.paint(text);
+    },
+    setGlass(opacity) {
+      glass.opacity = opacity;
     },
     swingStraps(time, lean, wobble) {
       for (const { mesh, z } of straps) {

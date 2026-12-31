@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { createCabin, type Cabin } from "@/car/cabin";
-import { canDraw3d, createCarEngine, type CarEngine, type Measure, type Quality } from "@/car/engine";
+import { canDraw3d, createCarEngine, type CarEngine, type Measure, type Quality, type TimeOfDay } from "@/car/engine";
 import type { ViewMode } from "@/car/view";
 import { line2 } from "@/lines/lines";
 import { Choice } from "./Choice";
@@ -20,6 +20,13 @@ import { useNotice } from "./useNotice";
 const QUALITIES: { value: Quality; label: string }[] = [
   { value: "high", label: "높음" },
   { value: "light", label: "가볍게" },
+];
+const TIMES_OF_DAY: { value: TimeOfDay; label: string }[] = [
+  { value: "auto", label: "실시간" },
+  { value: "morning", label: "아침" },
+  { value: "day", label: "낮" },
+  { value: "evening", label: "노을" },
+  { value: "night", label: "밤" },
 ];
 const NPC_OPTIONS = NPC_COUNTS.map((value) => ({ value, label: `${value}명` }));
 /** 방 이름은 노선의 키다(API 5장). 첫 버전은 2호선 하나다 */
@@ -59,6 +66,7 @@ function Ride() {
 
   const [view, setView] = useState<ViewMode>("cutaway");
   const [quality, setQuality] = useState(loadQuality);
+  const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>("auto");
   const [npcCount, setNpcCount] = useState(loadNpcCount);
   const [minimapOpen, setMinimapOpen] = useState(true);
   // 휴대폰에서는 객차가 먼저 보이게 패널을 닫고 시작한다
@@ -92,6 +100,7 @@ function Ride() {
   useEffect(() => cabin.current?.setNpcCount(crowd ?? npcCount), [crowd, npcCount]);
   useEffect(() => engine.current?.setView(view), [view]);
   useEffect(() => engine.current?.setQuality(quality), [quality]);
+  useEffect(() => engine.current?.setTimeOfDay(timeOfDay), [timeOfDay]);
 
   useEffect(() => {
     if (!leaving) return;
@@ -146,6 +155,7 @@ function Ride() {
 
   const settings = (
     <SettingsMenu>
+      <Choice legend="창밖 시간대" options={TIMES_OF_DAY} value={timeOfDay} onChange={(next) => setTimeOfDay(next)} />
       <Choice
         legend="배경 승객"
         options={NPC_OPTIONS}

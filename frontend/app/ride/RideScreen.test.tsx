@@ -4,7 +4,7 @@ import type { EngineOptions } from "@/car/engine";
 import { RideScreen } from "./RideScreen";
 
 const push = vi.hoisted(() => vi.fn());
-const car = vi.hoisted(() => ({ supported: true, options: null as unknown, setView: vi.fn(), setQuality: vi.fn(), dispose: vi.fn() }));
+const car = vi.hoisted(() => ({ supported: true, options: null as unknown, setView: vi.fn(), setQuality: vi.fn(), setTimeOfDay: vi.fn(), dispose: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/car/engine", () => ({
   canDraw3d: () => car.supported,
@@ -123,6 +123,16 @@ test("설정에서 고른 배경 승객 수가 바로 바뀌고 기기에 남는
   expect(localStorage.getItem("subway.npcCount")).toBe("20");
   fireEvent.keyDown(screen.getByRole("radio", { name: "20명" }), { key: "Escape" });
   expect(screen.queryByRole("radio", { name: "20명" })).toBeNull();
+});
+
+test("창밖 시간대는 실시간으로 시작하고, 고르면 바로 바뀐다", () => {
+  openOn(false);
+  expect(car.setTimeOfDay).toHaveBeenLastCalledWith("auto");
+
+  click(screen.getByRole("button", { name: "설정" }));
+  click(screen.getByRole("radio", { name: "밤" }));
+
+  expect(car.setTimeOfDay).toHaveBeenLastCalledWith("night");
 });
 
 test("초대 링크에는 방만 담는다", async () => {
