@@ -61,11 +61,7 @@ M2 와 M3 은 서로 기다리지 않는다. 하나가 결정이나 사람 준�
 ### M1 함께 타는 지하철
 
 - [x] T-001 [공통] 하네스 설치 확인과 서버 규칙 설정
-- [ ] T-002 [BE] 백엔드 뼈대
-  - 선행: T-001
-  - 참조: ADR-0001, ARCHITECTURE 3.1·5장·8장, API 1장(오류 형식)
-  - 완료: Gradle Wrapper 프로젝트가 `backend/` 에 있음 · `common` 에 주입하는 `Clock`, 오류 응답, 설정값 틀 · Testcontainers 의 PostgreSQL 에 Flyway 를 적용하고 기동하는 `integrationTest` · 모듈 참조 규칙을 ArchUnit 으로 검사하고, 어긴 예시로 실패를 확인 · 로컬 PostgreSQL 을 Docker Compose 로 띄움 · CI `backend` job 통과
-  - 문서: ARCHITECTURE 머리말 `covers` 에 `backend/` 경로, `.env.example` 에 키 이름
+- [x] T-002 [BE] 백엔드 뼈대
 - [ ] T-003 [FE] 프론트 뼈대
   - 선행: T-001
   - 참조: ADR-0001, ARCHITECTURE 3.2·4.4
