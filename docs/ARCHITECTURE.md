@@ -2,7 +2,7 @@
 status: confirmed
 version: "0.2"
 based_on:
-  - docs/PRD.md@0.3
+  - docs/PRD.md@0.4
 ---
 
 # ARCHITECTURE — 오늘의 지하철
