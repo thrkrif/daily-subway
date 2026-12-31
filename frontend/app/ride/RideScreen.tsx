@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { createCabin, type Cabin } from "@/car/cabin";
 import { canDraw3d, createCarEngine, type CarEngine, type Measure, type Quality } from "@/car/engine";
 import { DEFAULT_CHOICE, type OutsideChoice } from "@/car/outside/choice";
-import type { ViewMode } from "@/car/view";
 import { line2 } from "@/lines/lines";
 import { Choice } from "./Choice";
 import { Dock } from "./Dock";
@@ -59,7 +58,9 @@ function Ride() {
   const [crowd] = useState(crowdToMeasure);
   const [measure, setMeasure] = useState<Measure | null>(null);
 
-  const [view, setView] = useState<ViewMode>("cutaway");
+  const [view, setView] = useState<"cutaway" | "follow">("cutaway");
+  /** 창밖 구경. 마치면 보던 시점으로 돌아간다 */
+  const [atWindow, setAtWindow] = useState(false);
   const [quality, setQuality] = useState(loadQuality);
   const [outside, setOutside] = useState<OutsideChoice>(() => ({ ...DEFAULT_CHOICE, scenery: loadScenery(), weather: loadWeather() }));
   const [npcCount, setNpcCount] = useState(loadNpcCount);
@@ -93,7 +94,7 @@ function Ride() {
   }, [crowd, showCarNotice]);
 
   useEffect(() => cabin.current?.setNpcCount(crowd ?? npcCount), [crowd, npcCount]);
-  useEffect(() => engine.current?.setView(view), [view]);
+  useEffect(() => engine.current?.setView(atWindow ? "window" : view), [view, atWindow]);
   useEffect(() => engine.current?.setQuality(quality), [quality]);
   useEffect(() => engine.current?.setOutside(outside), [outside]);
 
@@ -107,7 +108,10 @@ function Ride() {
     const shortcuts: Record<string, () => void> = {
       KeyM: () => setMinimapOpen((open) => !open),
       KeyP: () => setPanelOpen((open) => !open),
-      KeyV: () => setView((now) => (now === "follow" ? "cutaway" : "follow")),
+      KeyB: () => setAtWindow((now) => !now),
+      // 창밖을 보는 동안에는 시점 버튼이 없으므로 단축키도 쓰지 않는다
+      KeyV: () => !atWindow && setView((now) => (now === "follow" ? "cutaway" : "follow")),
+      Escape: () => setAtWindow(false),
     };
     const press = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -116,7 +120,7 @@ function Ride() {
     };
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
-  }, []);
+  }, [atWindow]);
 
   function getOff(e: MouseEvent) {
     // 새 탭으로 여는 것은 내리는 것이 아니다
@@ -139,6 +143,12 @@ function Ride() {
   function toggleSeat() {
     cabin.current?.toggleSeat();
     // 이어서 방향키와 Space 를 쓸 수 있게 객차로 돌아간다
+    canvas.current?.focus({ preventScroll: true });
+  }
+
+  function lookOutside() {
+    setAtWindow(!atWindow);
+    // 이어서 방향키로 창문을 옮길 수 있게 객차로 돌아간다
     canvas.current?.focus({ preventScroll: true });
   }
 
@@ -193,7 +203,8 @@ function Ride() {
           aria-label="2호선 객차 두 칸"
           aria-describedby="hint"
         />
-        <p id="hint" className={styles.hint}>방향키로 걷고, Space로 앉아요.</p>
+        <p id="hint" className={styles.hint}>{atWindow ? "좌우 방향키로 창문을 옮기고, Esc로 돌아가요." : "방향키로 걷고, Space로 앉아요."}</p>
+        <p role="status" className="visually-hidden">{atWindow ? "창밖을 보고 있어요." : ""}</p>
         <p role="status" className="visually-hidden">{sitting === null ? "" : sitting ? "자리에 앉았어요." : "자리에서 일어났어요."}</p>
         <div className={styles.notices}>
           <p role="status" className={styles.carNotice} data-on={carNotice.on || undefined}>{carNotice.text}</p>
@@ -210,8 +221,13 @@ function Ride() {
           tools={[
             { icon: "minimap", label: "미니맵", pressed: minimapOpen, shortcut: "M", onClick: () => setMinimapOpen(!minimapOpen) },
             { icon: "panel", label: "패널", pressed: panelOpen, shortcut: "P", onClick: () => setPanelOpen(!panelOpen) },
-            { icon: "seat", label: sitting ? "일어서기" : "앉기", shortcut: "Space", onClick: toggleSeat },
-            { icon: "view", label: "등 뒤", pressed: view === "follow", shortcut: "V", onClick: () => setView(view === "follow" ? "cutaway" : "follow") },
+            ...(atWindow
+              ? [{ icon: "nextWindow" as const, label: "옆 창문", onClick: () => engine.current?.moveWindow(1) }]
+              : [
+                  { icon: "seat" as const, label: sitting ? "일어서기" : "앉기", shortcut: "Space", onClick: toggleSeat },
+                  { icon: "view" as const, label: "등 뒤", pressed: view === "follow", shortcut: "V", onClick: () => setView(view === "follow" ? "cutaway" : "follow") },
+                ]),
+            { icon: "window", label: atWindow ? "그만 보기" : "창밖", shortcut: atWindow ? "Escape" : "B", onClick: lookOutside },
             { icon: "chat", label: "채팅", pressed: chatOpen, onClick: toggleChat },
           ]}
         />

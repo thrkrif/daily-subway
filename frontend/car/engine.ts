@@ -5,7 +5,7 @@ import { createCarBody, DOOR_TRAVEL } from "./carBody";
 import { watchControls } from "./controls";
 import type { Figure } from "./figure";
 import type { Spot } from "./floor";
-import { seatSpot } from "./layout";
+import { seatSpot, windowsNear } from "./layout";
 import { createLight } from "./light";
 import { createOutside } from "./outside/outside";
 import { DEFAULT_CHOICE, isDark, type OutsideChoice } from "./outside/choice";
@@ -17,7 +17,7 @@ import { createPassengers } from "./passengers";
 import { createServerClock, type ServerClock } from "./serverClock";
 import { SIGN_FONT } from "./sign";
 import { createTrainClock, MAX_SPEED, type TrainState } from "./trainClock";
-import { createOrbit, cutawayPose, drag, followPose, hiddenWalls, zoom, type Orbit, type Point, type Pose, type ViewMode } from "./view";
+import { blocksWindow, createOrbit, cutawayPose, drag, followPose, hiddenWalls, windowPose, zoom, type Orbit, type Point, type Pose, type ViewMode } from "./view";
 import { createWindowFilm } from "./windowFilm";
 
 /** 화질. "light" 는 해상도를 낮추고 그림자를 뺀다 */
@@ -27,6 +27,8 @@ export type Measure = { fps: number; triangles: number; calls: number };
 
 export type CarEngine = {
   setView(view: ViewMode): void;
+  /** 창밖 구경에서 옆 창문으로 옮긴다. 끝에서는 반대쪽 끝으로 간다. 1 은 오른쪽, -1 은 왼쪽 */
+  moveWindow(step: 1 | -1): void;
   setQuality(quality: Quality): void;
   setOutside(choice: OutsideChoice): void;
   dispose(): void;
@@ -77,7 +79,9 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
   const outside = createOutside({ line, clock: trainClock, railway, doorTravel: DOOR_TRAVEL });
   scene.add(outside.group, body.group, passengers.group, light.group, myMark, goalMark);
 
-  const orbits: Record<ViewMode, Orbit> = { cutaway: createOrbit("cutaway"), follow: createOrbit("follow") };
+  const orbits: Record<ViewMode, Orbit> = { cutaway: createOrbit("cutaway"), follow: createOrbit("follow"), window: createOrbit("window") };
+  /** 창밖 구경: 고른 창문의 차례와, 그 창문을 따라가는 카메라의 자리 */
+  let windows = windowsNear(0), windowIndex = 0, windowX = 0;
   let view: ViewMode = "cutaway";
   let drawn: Cabin["figures"] | null = null;
   let direction: Spot | null = null;
@@ -96,15 +100,26 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     drag: (dx, dy) => (orbits[view] = drag(view, orbits[view], dx, dy)),
     zoom: (factor) => (orbits[view] = zoom(view, orbits[view], factor)),
     tap(clientX, clientY) {
+      if (view === "window") return;
       const { left, top, width, height } = canvas.getBoundingClientRect();
       raycaster.setFromCamera(new THREE.Vector2(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2), camera);
       const floor = raycaster.ray.intersectPlane(FLOOR, new THREE.Vector3());
       const seat = seatSpot(raycaster.ray.origin, raycaster.ray.direction);
       if (floor && seat) cabin.tap({ seat, floor });
     },
-    steer: (next) => (direction = next),
-    toggleSeat: cabin.toggleSeat,
+    steer(next) {
+      // 창밖을 보는 동안에는 걷지 않고 창문을 옮긴다. 내 모습은 그대로 있는다
+      if (view === "window" && next?.x && !direction?.x) moveWindow(next.x > 0 ? 1 : -1);
+      direction = next;
+    },
+    toggleSeat() {
+      if (view !== "window") cabin.toggleSeat();
+    },
   });
+
+  function moveWindow(step: 1 | -1) {
+    windowIndex = (windowIndex + step + windows.length) % windows.length;
+  }
 
   const resize = () => {
     const { clientWidth, clientHeight } = canvas;
@@ -118,7 +133,7 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
 
   /** 방향키는 화면을 기준으로 움직인다. 등 뒤 시점은 걷는 쪽으로 천천히 따라 돈다 */
   function steer(dt: number) {
-    if (!direction) return cabin.steer(null);
+    if (!direction || view === "window") return cabin.steer(null);
     const yaw = view === "cutaway" ? orbits.cutaway.yaw * 0.35 : orbits.follow.yaw;
     const { x, z } = direction;
     cabin.steer({ x: x * Math.cos(yaw) + z * Math.sin(yaw), z: z * Math.cos(yaw) - x * Math.sin(yaw) });
@@ -134,17 +149,25 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
       drawn = cabin.figures;
       passengers.setFigures(drawn);
     }
-    passengers.pose(time);
+    // 창문 앞으로 다가간 뒤에는 창을 가리는 승객을 그리지 않는다
+    const atWindow = view === "window" && (change === null || change.progress > 0.45);
+    passengers.pose(time, atWindow ? (figure) => blocksWindow(figure, windowX) : undefined);
     const [me] = drawn;
     myMark.position.set(me.x, 0.012, me.z);
-    myMark.visible = me.seated < 0.5;
+    myMark.visible = me.seated < 0.5 && view !== "window";
     goalMark.visible = cabin.goal !== null;
     if (cabin.goal) goalMark.position.set(cabin.goal.x, 0.012, cabin.goal.z);
   }
 
+  function poseFor(mode: ViewMode, x: number, subject: Figure): Pose {
+    if (mode === "window") return windowPose(orbits.window, windowX, camera.aspect);
+    return mode === "cutaway" ? cutawayPose(orbits.cutaway, x, camera.aspect) : followPose(orbits.follow, subject, camera.aspect);
+  }
+
   function moveCamera(subject: Figure, dt: number) {
     focusX = focusX === null ? subject.x : mix(focusX, subject.x, ease(5, dt));
-    pose = view === "cutaway" ? cutawayPose(orbits.cutaway, focusX, camera.aspect) : followPose(orbits.follow, subject, camera.aspect);
+    windowX = reducedMotion.matches ? windows[windowIndex] : mix(windowX, windows[windowIndex], ease(5, dt));
+    pose = poseFor(view, focusX, subject);
     if (change) {
       const { from } = change;
       change.progress = Math.min(1, change.progress + dt / VIEW_CHANGE_SECONDS);
@@ -244,6 +267,13 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     setView(next) {
       if (next === view) return;
       view = next;
+      if (next === "window") {
+        const { x } = cabin.figures[0];
+        windows = windowsNear(x);
+        windowIndex = windows.reduce((best, at, i) => (Math.abs(at - x) < Math.abs(windows[best] - x) ? i : best), 0);
+        windowX = windows[windowIndex];
+        orbits.window = createOrbit("window");
+      }
       if (next === "follow") {
         // 앉아 있으면 등 뒤가 벽이라 비스듬한 앞에서 본다
         const { facing, seated } = cabin.figures[0];
@@ -251,6 +281,7 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
       }
       if (pose && !reducedMotion.matches) change = { from: pose, progress: 0 };
     },
+    moveWindow,
     setQuality(quality) {
       renderer.setPixelRatio(Math.min(devicePixelRatio, quality === "high" ? 2 : 1.25));
       light.castShadow(quality === "high");

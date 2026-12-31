@@ -7,8 +7,8 @@ import { hash, hashText } from "./random";
 export type Passengers = {
   group: THREE.Group;
   setFigures(figures: readonly Figure[]): void;
-  /** 자세를 다시 계산한다. `figures` 의 값을 바꾼 뒤 프레임마다 부른다 */
-  pose(time: number): void;
+  /** 자세를 다시 계산한다. `figures` 의 값을 바꾼 뒤 프레임마다 부른다. `isHidden` 인 승객은 그리지 않는다 */
+  pose(time: number, isHidden?: (figure: Figure) => boolean): void;
 };
 
 type PartName = "skull" | "face" | "short" | "long" | "cap" | "torso" | "bag" | "arm" | "hand" | "thigh" | "shin" | "shoe";
@@ -79,10 +79,11 @@ export function createPassengers(lit: THREE.Material): Passengers {
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
     },
-    pose(time) {
+    pose(time, isHidden) {
       const used = zero();
       const put = (name: PartName, joint: THREE.Object3D) => meshes[name].setMatrixAt(used[name]++, joint.matrixWorld);
       figures.forEach((figure, i) => {
+        rig.root.scale.setScalar(isHidden?.(figure) ? 0 : 1);
         poseRig(rig, figure, time, sways[i]);
         put("skull", rig.head);
         put("face", rig.head);
