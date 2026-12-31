@@ -10,6 +10,7 @@ import com.dailysubway.room.live.ServerMessage.Left;
 import com.dailysubway.room.live.ServerMessage.Moves;
 import com.dailysubway.room.live.ServerMessage.Renamed;
 import com.dailysubway.room.live.ServerMessage.SeatTaken;
+import com.dailysubway.room.live.ServerMessage.Watching;
 import com.dailysubway.room.live.ServerMessage.Welcome;
 import java.time.Duration;
 import java.time.Instant;
@@ -109,6 +110,23 @@ class RoomTest {
         assertThat(moves.items()).singleElement()
                 .satisfies(item -> assertThat(item.passengerId()).isEqualTo(first))
                 .satisfies(item -> assertThat(item.seat()).isEqualTo(12));
+    }
+
+    @Test
+    @DisplayName("창밖을 보기 시작하고 그만 볼 때만 모두에게 알리고, 나중에 탄 승객도 안다")
+    void watching() {
+        String watcher = join(a).passengerId();
+        room.watch(a, false);
+        room.watch(a, true);
+        room.watch(a, true);
+        assertThat(a.received()).containsExactly(new Watching(watcher, true));
+
+        // 걷던 중에 보기 시작하면 도착할 때까지 움직임이 이어진다
+        room.move(a, 20, 9, 90);
+        assertThat(join(b).passengers()).extracting(Passenger::watching).containsExactly(true, false);
+
+        room.watch(a, false);
+        assertThat(b.received()).containsExactly(new Watching(watcher, false));
     }
 
     @Test

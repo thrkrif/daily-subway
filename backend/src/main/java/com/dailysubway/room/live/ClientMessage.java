@@ -10,6 +10,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
     @Type(value = ClientMessage.Join.class, name = "join"),
     @Type(value = ClientMessage.Move.class, name = "move"),
     @Type(value = ClientMessage.Sit.class, name = "sit"),
+    @Type(value = ClientMessage.Watch.class, name = "watch"),
     @Type(value = ClientMessage.Leave.class, name = "leave"),
     @Type(value = ClientMessage.Ping.class, name = "ping"),
 })
@@ -36,6 +37,13 @@ sealed interface ClientMessage {
     record Sit(Integer seat) implements ClientMessage {
         public Sit {
             require(seat != null && seat >= 0 && seat <= 75);
+        }
+    }
+
+    /** @param on 창밖을 보기 시작하면 참, 그만 보면 거짓 */
+    record Watch(Boolean on) implements ClientMessage {
+        public Watch {
+            require(on != null);
         }
     }
 

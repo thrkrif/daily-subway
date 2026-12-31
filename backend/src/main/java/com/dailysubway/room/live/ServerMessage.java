@@ -16,6 +16,7 @@ import java.util.UUID;
     @Type(value = ServerMessage.Left.class, name = "left"),
     @Type(value = ServerMessage.Moves.class, name = "moves"),
     @Type(value = ServerMessage.SeatTaken.class, name = "seatTaken"),
+    @Type(value = ServerMessage.Watching.class, name = "watching"),
     @Type(value = ServerMessage.Renamed.class, name = "renamed"),
     @Type(value = ServerMessage.Chat.class, name = "chat"),
     @Type(value = ServerMessage.ChatCleared.class, name = "chatCleared"),
@@ -41,6 +42,8 @@ sealed interface ServerMessage {
     }
 
     record SeatTaken(int seat) implements ServerMessage {}
+
+    record Watching(String passengerId, boolean on) implements ServerMessage {}
 
     record Renamed(String passengerId, String publicId, String name) implements ServerMessage {}
 

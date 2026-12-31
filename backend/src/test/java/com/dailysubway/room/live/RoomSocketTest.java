@@ -62,6 +62,11 @@ class RoomSocketTest {
         b.send("{\"type\":\"sit\",\"seat\":7}");
         assertThat(b.next("seatTaken").get("seat").asInt()).isEqualTo(7);
 
+        a.send("{\"type\":\"watch\",\"on\":true}");
+        JsonNode watching = b.next("watching");
+        assertThat(watching.get("passengerId")).isEqualTo(first.get("passengerId"));
+        assertThat(watching.get("on").asBoolean()).isTrue();
+
         a.send("{\"type\":\"leave\"}");
         assertThat(b.next("left").get("passengerId")).isEqualTo(first.get("passengerId"));
         assertThat(a.closed().getCode()).isEqualTo(1000);
