@@ -1,5 +1,6 @@
 package com.dailysubway.chat.message;
 
+import com.dailysubway.chat.ChatMessages;
 import com.dailysubway.common.error.ApiException;
 import com.dailysubway.common.error.ErrorCode;
 import com.dailysubway.common.text.UserText;
@@ -12,13 +13,14 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 
 /** 채팅 보내기와 읽기(ARCHITECTURE 4.3). */
 @Service
-class ChatService {
+class ChatService implements ChatMessages {
 
     static final int MAX_PAGE_SIZE = 100;
 
@@ -76,14 +78,21 @@ class ChatService {
         List<ChatMessage> found = messages.findByRoomAndSentAtGreaterThanEqualAndIdLessThanOrderByIdDesc(
                 room, policy.startOfToday(clock.instant()), before, Limit.of(size + 1));
         List<ChatMessage> page = found.subList(0, Math.min(size, found.size()));
-        Map<Long, UUID> senders = members.publicIds(page.stream().map(ChatMessage::memberId).toList());
+        Map<Long, MemberProfile> senders = members.findAll(page.stream().map(ChatMessage::memberId).toList());
         return new Page(
                 page.stream()
                         // 읽는 사이에 탈퇴한 회원의 채팅은 곧 지워질 것이다
                         .filter(message -> senders.containsKey(message.memberId()))
-                        .map(message -> lineOf(message, senders.get(message.memberId())))
+                        .map(message -> lineOf(message, senders.get(message.memberId()).publicId()))
                         .toList(),
                 found.size() > size ? page.getLast().id() : null);
+    }
+
+    @Override
+    public Optional<SentMessage> find(long messageId) {
+        return messages.findById(messageId)
+                .filter(message -> !message.sentAt().isBefore(policy.startOfToday(clock.instant())))
+                .map(message -> new SentMessage(message.id(), message.memberId(), message.content(), message.sentAt()));
     }
 
     private void requireRoom(String room) {
