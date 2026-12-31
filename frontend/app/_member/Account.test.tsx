@@ -5,7 +5,7 @@ import { Account } from "./Account";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
-const api = vi.hoisted(() => ({ loadMe: vi.fn(), saveName: vi.fn(), logout: vi.fn() }));
+const api = vi.hoisted(() => ({ loadMe: vi.fn(), saveName: vi.fn(), logout: vi.fn(), leave: vi.fn() }));
 vi.mock("@/api/me", () => api);
 
 const member = (name: string | null) => ({ publicId: "p", name, chatSuspendedUntil: null });
@@ -60,6 +60,56 @@ test("로그아웃하지 못하면 아직 로그인되어 있다고 알린다", 
 
   expect(await screen.findByText("로그아웃하지 못했어요")).toBeTruthy();
   expect(screen.getByText("졸린 너구리")).toBeTruthy();
+});
+
+describe("탈퇴", () => {
+  const ask = async (name: string | null = "졸린 너구리") => {
+    open(member(name));
+    fireEvent.click(await button(name ?? "이름 정하기"));
+    fireEvent.click(await button("탈퇴하기"));
+  };
+
+  test("무엇이 지워지는지 알리고, 그만둘 수 있다", async () => {
+    await ask();
+
+    expect(screen.getByRole("heading", { name: "정말 탈퇴할까요?" })).toBeTruthy();
+    expect(screen.getByText(/되돌릴 수 없어요/)).toBeTruthy();
+    fireEvent.click(await button("그만두기"));
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.leave).not.toHaveBeenCalled();
+  });
+
+  test.each(["졸린 너구리", null])("한 번 더 누르면 탈퇴하고 로그아웃된다 (이름 %s)", async (name) => {
+    await ask(name);
+
+    fireEvent.click(await button("탈퇴하기"));
+
+    expect(await screen.findByText("탈퇴했어요")).toBeTruthy();
+    expect(api.leave).toHaveBeenCalledOnce();
+    expect(await button("로그인")).toBeTruthy();
+  });
+
+  test("탈퇴하지 못하면 알리고 로그인은 그대로다", async () => {
+    api.leave.mockRejectedValue(new TypeError("끊김"));
+    await ask();
+
+    fireEvent.click(await button("탈퇴하기"));
+
+    expect(await screen.findByText("탈퇴하지 못했어요. 잠시 뒤에 다시 해 주세요")).toBeTruthy();
+    expect(await button("로그아웃")).toBeTruthy();
+  });
+});
+
+test("내 이름을 눌러 이름을 바꾼다", async () => {
+  open(member("졸린 너구리"));
+  fireEvent.click(await button("졸린 너구리"));
+
+  fireEvent.change(screen.getByRole("textbox", { name: "지하철에서 쓰는 이름" }), { target: { value: "깬 너구리" } });
+  fireEvent.click(await button("바꾸기"));
+
+  expect(await button("깬 너구리")).toBeTruthy();
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 describe("로그인하고 돌아오면", () => {
