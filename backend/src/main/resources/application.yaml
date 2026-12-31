@@ -52,6 +52,8 @@ server:
 subway:
   auth:
     login-duration: 30d   # PRD P-13
+  member:
+    name-max-length: 10   # PRD P-02
 
 management:
   endpoints:

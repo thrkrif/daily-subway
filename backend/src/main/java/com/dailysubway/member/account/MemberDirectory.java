@@ -1,0 +1,53 @@
+package com.dailysubway.member.account;
+
+import com.dailysubway.common.error.ApiException;
+import com.dailysubway.common.error.ErrorCode;
+import com.dailysubway.common.text.UserText;
+import com.dailysubway.member.MemberProfile;
+import com.dailysubway.member.MemberRenamed;
+import com.dailysubway.member.Members;
+import java.time.Clock;
+import java.util.Optional;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class MemberDirectory implements Members {
+
+    private final MemberRepository members;
+    private final MemberPolicy policy;
+    private final ApplicationEventPublisher events;
+    private final Clock clock;
+
+    MemberDirectory(MemberRepository members, MemberPolicy policy, ApplicationEventPublisher events, Clock clock) {
+        this.members = members;
+        this.policy = policy;
+        this.events = events;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<MemberProfile> find(long memberId) {
+        return members.findById(memberId).map(member -> member.profileAt(clock.instant()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public MemberProfile require(long memberId) {
+        MemberProfile profile = find(memberId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHENTICATED));
+        if (profile.name() == null) {
+            throw new ApiException(ErrorCode.NAME_REQUIRED);
+        }
+        return profile;
+    }
+
+    @Transactional
+    void rename(long memberId, String name) {
+        String clean = UserText.clean(name, policy.nameMaxLength());
+        Member member = members.findById(memberId).orElseThrow(() -> new ApiException(ErrorCode.UNAUTHENTICATED));
+        member.rename(clean);
+        events.publishEvent(new MemberRenamed(memberId, member.publicId(), clean));
+    }
+}

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.dailysubway.room.live.ServerMessage.Joined;
 import com.dailysubway.room.live.ServerMessage.Left;
 import com.dailysubway.room.live.ServerMessage.Moves;
+import com.dailysubway.room.live.ServerMessage.Renamed;
 import com.dailysubway.room.live.ServerMessage.SeatTaken;
 import com.dailysubway.room.live.ServerMessage.Welcome;
 import java.time.Duration;
@@ -28,7 +29,7 @@ class RoomTest {
     private Instant now = START;
 
     private Welcome join(FakeConnection connection) {
-        room.join(connection, null, now);
+        room.join(connection, null, Boarding.GUEST, now);
         return connection.welcome();
     }
 
@@ -60,7 +61,7 @@ class RoomTest {
     @DisplayName("비회원에게는 겹치지 않는 '승객 1234' 꼴의 이름이 붙고 공개 ID 는 없다")
     void guestName() {
         for (int i = 0; i < 200; i++) {
-            room.join(new FakeConnection(), null, now);
+            room.join(new FakeConnection(), null, Boarding.GUEST, now);
         }
 
         List<Passenger> passengers = join(a).passengers();
@@ -144,7 +145,7 @@ class RoomTest {
         room.leave(a);
 
         assertThat(b.received()).containsExactly(new Left(left.passengerId()));
-        room.join(a, left.resumeKey(), now);
+        room.join(a, left.resumeKey(), Boarding.GUEST, now);
         a.received();
         assertThat(b.received()).singleElement().isInstanceOf(Joined.class);
     }
@@ -161,7 +162,7 @@ class RoomTest {
         room.disconnect(a, now);
         pass(Duration.ofMillis(9_900));
         FakeConnection again = new FakeConnection();
-        room.join(again, before.resumeKey(), now);
+        room.join(again, before.resumeKey(), Boarding.GUEST, now);
         pass(Duration.ofSeconds(5));
 
         Welcome after = again.welcome();
@@ -181,7 +182,7 @@ class RoomTest {
 
         assertThat(b.received()).containsExactly(new Left(before.passengerId()));
         a.received();
-        room.join(a, before.resumeKey(), now);
+        room.join(a, before.resumeKey(), Boarding.GUEST, now);
         assertThat(a.welcome().passengerId()).isNotEqualTo(before.passengerId());
     }
 
@@ -189,7 +190,7 @@ class RoomTest {
     @DisplayName("아직 붙어 있는 승객의 키로 다시 오면 나중 연결이 이어받고, 먼저 연결의 뒷일은 무시한다")
     void takeOver() {
         Welcome before = join(a);
-        room.join(b, before.resumeKey(), now);
+        room.join(b, before.resumeKey(), Boarding.GUEST, now);
 
         assertThat(a.closed).isEqualTo(CloseReason.TAKEN_OVER);
         assertThat(b.welcome().passengerId()).isEqualTo(before.passengerId());
@@ -217,5 +218,80 @@ class RoomTest {
         pass(Duration.ofSeconds(10));
 
         assertThat(b.received()).containsExactly(new Left(quiet.passengerId()));
+    }
+
+    @Test
+    @DisplayName("이름을 정한 회원은 그 이름과 공개 ID 로 타고, 정하지 않았으면 비회원처럼 탄다")
+    void members() {
+        room.join(a, null, new Boarding(1L, "public-1", "졸린 너구리"), now);
+        room.join(b, null, new Boarding(2L, null, null), now);
+
+        List<Passenger> passengers = b.welcome().passengers();
+        assertThat(passengers.getFirst().name()).isEqualTo("졸린 너구리");
+        assertThat(passengers.getFirst().publicId()).isEqualTo("public-1");
+        assertThat(passengers.getLast().name()).startsWith("승객 ");
+        assertThat(passengers.getLast().publicId()).isNull();
+    }
+
+    @Test
+    @DisplayName("같은 회원이 다른 곳에서 타면 먼저 탄 쪽이 내린다")
+    void oneRidePerMember() {
+        Boarding who = new Boarding(1L, "public-1", "졸린 너구리");
+        room.join(a, null, who, now);
+        String first = a.welcome().passengerId();
+        join(b);
+        FakeConnection again = new FakeConnection();
+
+        room.join(again, null, who, now);
+
+        assertThat(a.closed).isEqualTo(CloseReason.TAKEN_OVER);
+        assertThat(b.received()).satisfiesExactly(
+                left -> assertThat(left).isEqualTo(new Left(first)),
+                joined -> assertThat(joined).isInstanceOf(Joined.class));
+        assertThat(again.welcome().passengers()).hasSize(2);
+    }
+
+    @Test
+    @DisplayName("키가 맞아도 로그인한 사람이 다르면 이어지지 않는다")
+    void resumeNeedsSamePerson() {
+        room.join(a, null, new Boarding(1L, "public-1", "졸린 너구리"), now);
+        Welcome before = a.welcome();
+        room.disconnect(a, now);
+
+        room.join(b, before.resumeKey(), Boarding.GUEST, now);
+
+        assertThat(b.welcome().passengerId()).isNotEqualTo(before.passengerId());
+        assertThat(a.closed).isNull();
+    }
+
+    @Test
+    @DisplayName("타고 있는 회원이 이름을 바꾸면 모두에게 알리고, 끊겨 있던 동안의 것도 돌아오면 바뀌어 있다")
+    void rename() {
+        Boarding who = new Boarding(1L, null, null);
+        room.join(a, null, who, now);
+        Welcome before = a.welcome();
+        join(b);
+
+        room.rename(1L, "public-1", "졸린 너구리");
+        Renamed renamed = new Renamed(before.passengerId(), "public-1", "졸린 너구리");
+        assertThat(a.received()).contains(renamed);
+        assertThat(b.received()).containsExactly(renamed);
+
+        room.disconnect(a, now);
+        room.rename(1L, "public-1", "깬 너구리");
+        room.join(a, before.resumeKey(), who, now);
+        assertThat(a.welcome().passengers().getFirst().name()).isEqualTo("깬 너구리");
+    }
+
+    @Test
+    @DisplayName("로그아웃하면 까닭을 알리고 바로 내린다")
+    void expel() {
+        String leaving = join(a).passengerId();
+        join(b);
+
+        room.expel(a, CloseReason.SIGNED_OUT);
+
+        assertThat(a.closed).isEqualTo(CloseReason.SIGNED_OUT);
+        assertThat(b.received()).containsExactly(new Left(leaving));
     }
 }

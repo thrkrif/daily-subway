@@ -3,6 +3,7 @@ package com.dailysubway.room.live;
 import com.dailysubway.room.live.ServerMessage.Joined;
 import com.dailysubway.room.live.ServerMessage.Left;
 import com.dailysubway.room.live.ServerMessage.Moves;
+import com.dailysubway.room.live.ServerMessage.Renamed;
 import com.dailysubway.room.live.ServerMessage.SeatTaken;
 import com.dailysubway.room.live.ServerMessage.Welcome;
 import java.time.Instant;
@@ -38,13 +39,15 @@ final class Room {
     }
 
     /** @param resumeKey 끊기기 전에 받은 키. 처음 타면 {@code null} */
-    synchronized void join(Connection connection, String resumeKey, Instant now) {
-        Rider rider = findByKey(resumeKey);
+    synchronized void join(Connection connection, String resumeKey, Boarding who, Instant now) {
+        Rider rider = findResumable(resumeKey, who);
         boolean isNew = rider == null;
         if (isNew) {
-            Passenger guest = Passenger.guest(
-                    identities.passengerId(), newGuestName(), identities.startX(), identities.startY());
-            rider = new Rider(guest, identities.resumeKey());
+            leaveElsewhere(who);
+            String name = who.name() == null ? newGuestName() : who.name();
+            Passenger passenger = new Passenger(
+                    identities.passengerId(), who.publicId(), name, identities.startX(), identities.startY(), 0, null);
+            rider = new Rider(who.memberId(), passenger, identities.resumeKey());
             broadcast(new Joined(rider.passenger));
             riders.put(rider.id(), rider);
         } else if (rider.connection != null) {
@@ -85,6 +88,20 @@ final class Room {
         if (rider != null) {
             remove(rider);
         }
+    }
+
+    /** 방에서 빼고 연결을 끊는다. */
+    synchronized void expel(Connection connection, CloseReason reason) {
+        leave(connection);
+        connection.close(reason);
+    }
+
+    /** 타고 있는 회원이 이름을 정하거나 바꿨다. */
+    synchronized void rename(long memberId, String publicId, String name) {
+        ridersOf(memberId).forEach(rider -> {
+            rider.passenger = rider.passenger.renamed(publicId, name);
+            broadcast(new Renamed(rider.id(), publicId, name));
+        });
     }
 
     /** 연결이 끊겼다. 다시 올 수 있으므로 잠시 남겨 둔다(PRD P-10). */
@@ -139,8 +156,30 @@ final class Room {
         new ArrayList<>(connected.keySet()).forEach(connection -> connection.send(message));
     }
 
-    private Rider findByKey(String resumeKey) {
-        return riders.values().stream().filter(r -> r.resumeKey.equals(resumeKey)).findFirst().orElse(null);
+    /** 그사이 로그인하거나 로그아웃했으면 다른 사람이다. 키가 맞아도 잇지 않는다. */
+    private Rider findResumable(String resumeKey, Boarding who) {
+        return riders.values().stream()
+                .filter(r -> r.resumeKey.equals(resumeKey) && Objects.equals(r.memberId, who.memberId()))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /** 회원 한 명은 한 곳에서만 탄다. 먼저 탄 쪽을 내린다. */
+    private void leaveElsewhere(Boarding who) {
+        if (who.memberId() == null) {
+            return;
+        }
+        ridersOf(who.memberId()).forEach(rider -> {
+            if (rider.connection != null) {
+                connected.remove(rider.connection);
+                rider.connection.close(CloseReason.TAKEN_OVER);
+            }
+            remove(rider);
+        });
+    }
+
+    private List<Rider> ridersOf(long memberId) {
+        return riders.values().stream().filter(r -> Objects.equals(r.memberId, memberId)).toList();
     }
 
     /** 되도록 겹치지 않게 고른다. 방이 거의 다 차서 고르지 못하면 겹치게 둔다. */
@@ -159,6 +198,8 @@ final class Room {
     /** 승객과 그 연결. 연결이 없으면 돌아오기를 기다리는 중이다. */
     private static final class Rider {
 
+        /** 로그인하지 않았으면 {@code null} */
+        private final Long memberId;
         private final String resumeKey;
         private Passenger passenger;
         private Connection connection;
@@ -166,7 +207,8 @@ final class Room {
         private Instant heardAt;
         private Instant pingedAt;
 
-        Rider(Passenger passenger, String resumeKey) {
+        Rider(Long memberId, Passenger passenger, String resumeKey) {
+            this.memberId = memberId;
             this.passenger = passenger;
             this.resumeKey = resumeKey;
         }

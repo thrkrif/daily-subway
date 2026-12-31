@@ -14,6 +14,7 @@ import java.util.List;
     @Type(value = ServerMessage.Left.class, name = "left"),
     @Type(value = ServerMessage.Moves.class, name = "moves"),
     @Type(value = ServerMessage.SeatTaken.class, name = "seatTaken"),
+    @Type(value = ServerMessage.Renamed.class, name = "renamed"),
     @Type(value = ServerMessage.Pong.class, name = "pong"),
 })
 sealed interface ServerMessage {
@@ -36,6 +37,8 @@ sealed interface ServerMessage {
     }
 
     record SeatTaken(int seat) implements ServerMessage {}
+
+    record Renamed(String passengerId, String publicId, String name) implements ServerMessage {}
 
     record Pong() implements ServerMessage {}
 }

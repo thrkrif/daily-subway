@@ -24,12 +24,15 @@ final class SocketConnection implements Connection {
     private final Thread sender;
 
     final RateLimit rateLimit;
+    /** 연결할 때의 로그인 세션. 없으면 {@code null} */
+    final String sessionId;
     final Instant openedAt;
     /** 탄 방. 아직 타지 않았으면 {@code null} */
     volatile Room room;
 
-    SocketConnection(WebSocketSession session, MessageCodec codec, RateLimit rateLimit, Instant openedAt) {
+    SocketConnection(WebSocketSession session, String sessionId, MessageCodec codec, RateLimit rateLimit, Instant openedAt) {
         this.session = session;
+        this.sessionId = sessionId;
         this.codec = codec;
         this.rateLimit = rateLimit;
         this.openedAt = openedAt;
