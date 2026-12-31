@@ -1,13 +1,22 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { EngineOptions } from "@/car/engine";
+import type { LiveOptions, LiveStatus } from "@/live/connection";
+import type { ServerMessage } from "@/live/messages";
 import { RideScreen } from "./RideScreen";
 
 const push = vi.hoisted(() => vi.fn());
-const car = vi.hoisted(() => ({ supported: true, options: null as unknown, setView: vi.fn(), moveWindow: vi.fn(), setQuality: vi.fn(), setOutside: vi.fn(), dispose: vi.fn() }));
+const car = vi.hoisted(() => ({ supported: true, options: null as unknown, setView: vi.fn(), moveWindow: vi.fn(), setQuality: vi.fn(), setOutside: vi.fn(), above: () => null, dispose: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 const sound = vi.hoisted(() => ({ play: vi.fn(), ride: vi.fn(), fadeOut: vi.fn(), dispose: vi.fn() }));
 vi.mock("./sound/sound", async (original) => ({ ...(await original<typeof import("./sound/sound")>()), createSound: () => sound }));
+const live = vi.hoisted(() => ({ options: null as unknown, send: vi.fn(), leave: vi.fn() }));
+vi.mock("@/live/connection", () => ({
+  connectRoom: (options: unknown) => {
+    live.options = options;
+    return live;
+  },
+}));
 vi.mock("@/car/engine", () => ({
   canDraw3d: () => car.supported,
   createCarEngine: (options: unknown) => {
@@ -33,6 +42,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
   car.supported = true;
+  live.options = null;
 });
 
 test("3D 를 쓸 수 없는 브라우저에는 안내를 보여 준다", () => {
@@ -275,4 +285,100 @@ test("내리면 인사를 보여 준 뒤 첫 화면으로 간다", () => {
 
   expect(push).toHaveBeenCalledWith("/");
   vi.useRealTimers();
+});
+
+describe("함께 타기", () => {
+  const passenger = (passengerId: string, x = 13) => ({ passengerId, publicId: null, name: `승객 ${passengerId}`, x, y: 9, angle: 0, seat: null });
+  const receive = (message: ServerMessage) => act(() => (live.options as LiveOptions).onMessage(message));
+  const status = (now: LiveStatus) => act(() => (live.options as LiveOptions).onStatus(now));
+  const welcome = (...others: string[]) =>
+    receive({ type: "welcome", passengerId: "me", resumeKey: "r", serverTime: "2026-12-31T00:00:00Z", passengers: [passenger("me"), ...others.map((id) => passenger(id))] });
+  const rows = () => within(screen.getByRole("tabpanel")).getAllByRole("listitem").map(({ textContent }) => textContent);
+  const ids = () => cabin().figures.map(({ id }) => id).filter((id) => !id.startsWith("npc"));
+
+  test("타고 내리는 승객이 객차와 목록에 바로 보이고, NPC 는 세지 않는다", () => {
+    openOn(false);
+    welcome("1111");
+    expect((live.options as LiveOptions).room).toBe("line2");
+    expect(rows()).toEqual(["승객 me (나)1호차", "승객 11111호차"]);
+    expect(screen.queryByText("아직 혼자 있어요")).toBeNull();
+
+    receive({ type: "joined", passenger: passenger("2222", 40) });
+    expect(screen.getByRole("tab", { name: "참여자 3" })).toBeTruthy();
+    expect(rows()[2]).toBe("승객 22222호차");
+    expect(ids()).toEqual(["me", "1111", "2222"]);
+
+    receive({ type: "moves", items: [{ ...passenger("1111", 45) }, passenger("me", 50)] });
+    expect(rows()[1]).toBe("승객 11112호차");
+    receive({ type: "left", passengerId: "1111" });
+    receive({ type: "left", passengerId: "2222" });
+    expect(ids()).toEqual(["me"]);
+    expect(screen.getByText("아직 혼자 있어요")).toBeTruthy();
+  });
+
+  test("걸으면 내 자리를 알리고, 가만히 있으면 보내지 않는다", () => {
+    vi.useFakeTimers();
+    openOn(false);
+    welcome();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(live.send).not.toHaveBeenCalled();
+
+    act(() => cabin().tap({ seat: { x: 0, z: 0 }, floor: { x: -8, z: 0 } }));
+    ride(1);
+    act(() => vi.advanceTimersByTime(100));
+    expect(live.send).toHaveBeenLastCalledWith(expect.objectContaining({ type: "move" }));
+    vi.useRealTimers();
+  });
+
+  test("다시 연결되면 내 화면의 자리를 지키고 서버에 다시 알린다", () => {
+    vi.useFakeTimers();
+    openOn(false);
+    welcome();
+    act(() => cabin().tap({ seat: { x: 0, z: 0 }, floor: { x: -8, z: 0 } }));
+    ride(3);
+    const { x } = cabin().figures[0];
+    status("reconnecting");
+    expect(screen.getByText("연결이 끊겨 다시 연결하고 있어요")).toBeTruthy();
+    live.send.mockClear();
+
+    status("connected");
+    welcome("1111");
+    act(() => vi.advanceTimersByTime(100));
+
+    expect(screen.queryByText("연결이 끊겨 다시 연결하고 있어요")).toBeNull();
+    expect(cabin().figures[0].x).toBe(x);
+    expect(live.send).toHaveBeenCalledWith(expect.objectContaining({ type: "move" }));
+    vi.useRealTimers();
+  });
+
+  test("다른 곳에서 타면 안내하고 첫 화면으로 갈 수 있다", () => {
+    HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+    openOn(false);
+    welcome();
+
+    status("takenOver");
+
+    expect(within(screen.getByRole("dialog")).getByText("다른 곳에서 타고 있어요")).toBeTruthy();
+    click(screen.getByRole("button", { name: "첫 화면으로" }));
+    expect(push).toHaveBeenCalledWith("/");
+  });
+
+  test("없는 방이면 첫 화면으로 보낸다", () => {
+    openOn(false);
+    status("refused");
+    expect(push).toHaveBeenCalledWith("/");
+  });
+
+  test("내리기를 누르면 인사를 기다리지 않고 바로 내린다", () => {
+    openOn(false);
+    click(screen.getAllByRole("link", { name: "내리기" })[0]);
+    expect(live.leave).toHaveBeenCalled();
+  });
+
+  test("속도를 재는 화면은 방에 타지 않는다", () => {
+    history.replaceState(null, "", "/ride?crowd=5");
+    openOn(false);
+    expect(live.options).toBeNull();
+    history.replaceState(null, "", "/");
+  });
 });

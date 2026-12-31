@@ -26,6 +26,15 @@ final class Identities {
         return "승객 " + random.nextInt(1000, 10_000);
     }
 
+    /** 처음 서는 자리. 시안의 자리(13, 9) 둘레의 통로에 흩어 서로 겹치지 않게 한다. */
+    double startX() {
+        return random.nextInt(900, 1701) / 100.0;
+    }
+
+    double startY() {
+        return random.nextInt(820, 981) / 100.0;
+    }
+
     private String text(int bytes) {
         byte[] value = new byte[bytes];
         random.nextBytes(value);

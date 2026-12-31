@@ -42,7 +42,9 @@ final class Room {
         Rider rider = findByKey(resumeKey);
         boolean isNew = rider == null;
         if (isNew) {
-            rider = new Rider(Passenger.guest(identities.passengerId(), newGuestName()), identities.resumeKey());
+            Passenger guest = Passenger.guest(
+                    identities.passengerId(), newGuestName(), identities.startX(), identities.startY());
+            rider = new Rider(guest, identities.resumeKey());
             broadcast(new Joined(rider.passenger));
             riders.put(rider.id(), rider);
         } else if (rider.connection != null) {
