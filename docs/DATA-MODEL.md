@@ -78,7 +78,7 @@ spring_session ── spring_session_attributes
 
 - 인덱스 `(room, id)`: 그날 채팅을 최근 것부터 읽는다. `(sent_at)`: 지난 하루를 지운다. `(member_id)`: 탈퇴할 때 쓴다.
 - 읽을 때는 항상 `sent_at` 이 오늘 하루의 시작(PRD P-04)과 같거나 뒤인 것만 고른다(ARCHITECTURE 4.3).
-- FR-0303: 하루에 한 번, 지난 하루의 행을 모두 지운다. 신고된 메시지도 여기서는 지운다. 내용은 `report` 에 복사돼 있다.
+- FR-0303: 하루가 끝나면(PRD P-04) 지난 하루의 행을 모두 지운다. 신고된 메시지도 여기서는 지운다. 내용은 `report` 에 복사돼 있다.
 
 ### 2.4 `report` (모듈 `moderation`)
 

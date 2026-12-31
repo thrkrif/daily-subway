@@ -18,6 +18,7 @@ import java.util.UUID;
     @Type(value = ServerMessage.SeatTaken.class, name = "seatTaken"),
     @Type(value = ServerMessage.Renamed.class, name = "renamed"),
     @Type(value = ServerMessage.Chat.class, name = "chat"),
+    @Type(value = ServerMessage.ChatCleared.class, name = "chatCleared"),
     @Type(value = ServerMessage.Pong.class, name = "pong"),
 })
 sealed interface ServerMessage {
@@ -51,6 +52,8 @@ sealed interface ServerMessage {
             return new Chat(line.id(), line.publicId(), line.name(), line.content(), line.sentAt(), passengerId);
         }
     }
+
+    record ChatCleared() implements ServerMessage {}
 
     record Pong() implements ServerMessage {}
 }

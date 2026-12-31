@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.dailysubway.room.ChatLine;
 import com.dailysubway.room.live.ServerMessage.Chat;
+import com.dailysubway.room.live.ServerMessage.ChatCleared;
 import com.dailysubway.room.live.ServerMessage.Joined;
 import com.dailysubway.room.live.ServerMessage.Left;
 import com.dailysubway.room.live.ServerMessage.Moves;
@@ -300,6 +301,9 @@ class RoomTest {
         room.say(1L, line);
         assertThat(a.received()).containsExactly(Chat.of(line, speaker));
         assertThat(b.received()).containsExactly(Chat.of(line, speaker));
+
+        room.clearChat();
+        assertThat(b.received()).containsExactly(new ChatCleared());
 
         room.disconnect(a, now);
         assertThat(room.isAboard(1L)).isTrue();

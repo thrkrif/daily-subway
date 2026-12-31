@@ -47,6 +47,11 @@ class LiveRooms implements Rooms {
         rooms.get(room).say(memberId, chat);
     }
 
+    @Override
+    public void clearChat() {
+        rooms.values().forEach(Room::clearChat);
+    }
+
     @TransactionalEventListener
     void on(MemberRenamed event) {
         rooms.values().forEach(room -> room.rename(event.memberId(), event.publicId().toString(), event.name()));
