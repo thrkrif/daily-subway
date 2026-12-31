@@ -608,7 +608,8 @@ describe("함께 타기", () => {
 
       await screen.findByRole("heading", { name: "차단한 사람" });
 
-      expect(ids()).toEqual(["me", "2222"]);
+      // 목록을 그린 다음에 객차에서 감춘다
+      await waitFor(() => expect(ids()).toEqual(["me", "2222"]));
       expect(rows()).toEqual(["승객 me (나)1호차", "승객 22221호차", "토끼풀기"]);
     });
 
