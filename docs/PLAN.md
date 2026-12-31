@@ -66,11 +66,7 @@ M2 와 M3 은 서로 기다리지 않는다. 하나가 결정이나 사람 준�
   - 참조: ADR-0001, ARCHITECTURE 3.1·5장·8장, API 1장(오류 형식)
   - 완료: Gradle Wrapper 프로젝트가 `backend/` 에 있음 · `common` 에 주입하는 `Clock`, 오류 응답, 설정값 틀 · Testcontainers 의 PostgreSQL 에 Flyway 를 적용하고 기동하는 `integrationTest` · 모듈 참조 규칙을 ArchUnit 으로 검사하고, 어긴 예시로 실패를 확인 · 로컬 PostgreSQL 을 Docker Compose 로 띄움 · CI `backend` job 통과
   - 문서: ARCHITECTURE 머리말 `covers` 에 `backend/` 경로, `.env.example` 에 키 이름
-- [ ] T-003 [FE] 프론트 뼈대
-  - 선행: T-001
-  - 참조: ADR-0001, ARCHITECTURE 3.2·4.4
-  - 완료: 시안과 3D 시험판을 `frontend/reference/` 에 두고 빌드·검사에서 뺌 · Next.js 정적 내보내기, TypeScript, 린트, 단위 테스트 구성 · 디자인 토큰, 글꼴, 로고를 옮김 · 객차 엔진이 React 나 Next.js 를 import 하면 린트가 실패함 · CI `frontend` job 통과
-  - 문서: ARCHITECTURE 머리말 `covers` 에 `frontend/` 경로, README 의 실행 방법
+- [x] T-003 [FE] 프론트 뼈대
 - [ ] T-004 [공통] 한 출처로 띄우는 로컬 환경
   - 선행: T-002, T-003
   - 참조: ARCHITECTURE 2장, ADR-0001

@@ -3,21 +3,19 @@
 출퇴근길 지하철 한 칸을 걸어 다니며 같은 지하철에 탄 사람들과 하루를 나누는 웹 서비스예요.
 내릴 때는 근심, 걱정을 지하철에 두고 내려요.
 
-## 로컬에서 열기
+## 프론트 (`frontend/`)
+
+Node.js 24 가 필요해요.
 
 ```sh
-python3 -m http.server 5173 --bind 0.0.0.0 --directory frontend
+cd frontend
+npm ci
+npm run dev      # http://localhost:3000
+npm run lint
+npm test
+npm run build    # 정적 파일을 out/ 에 내보냄
 ```
 
-- 첫 화면: http://127.0.0.1:5173/
-- 지하철 안: http://127.0.0.1:5173/ride.html
-
-## 파일 (`frontend/`)
-
-- `index.html`, `board.css`, `board.js`: 첫 화면(지하철 타기, 노선도)
-- `ride.html`, `styles.css`, `app.js`: 지하철 안 (캔버스)
-- `sound.js`: 지하철 소리와 잔잔한 피아노 (Web Audio로 생성)
-- `lines.js`: 노선, 역, 역간 소요시간
-- `tokens.css`, `base.css`: 디자인 토큰
-- `brand/`: 로고, 파비콘
-- `images/`, `audio/`: 사진(CC0)과 피아노 연주곡(퍼블릭 도메인)
+- `app/`: 화면 (Next.js)
+- `car/`: 3D 객차 엔진 (Three.js, 아직 없음)
+- `reference/`: 옮기기 전의 시안과 3D 시험판. 여는 방법은 [`reference/README.md`](frontend/reference/README.md)

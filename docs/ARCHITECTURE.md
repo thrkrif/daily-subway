@@ -3,6 +3,9 @@ status: confirmed
 version: "0.2"
 based_on:
   - docs/PRD.md@0.4
+covers:
+  - frontend/eslint.config.mjs
+  - frontend/next.config.ts
 ---
 
 # ARCHITECTURE — 오늘의 지하철
@@ -59,8 +62,8 @@ Caddy ── /                      → Next.js 가 내보낸 정적 파일
 
 | 부분 | 맡는 일 | 규칙 |
 |---|---|---|
-| 화면(App Router) | SCR-01 ~ SCR-03, 패널, 메뉴, 로그인 안내 | React 컴포넌트 |
-| 객차 엔진 | 3D 그리기(Three.js), 걷기·앉기, 시점, 창밖과 날씨, 열차 시계 | React 와 Next.js 를 import 하지 않는 TypeScript 모듈. Three.js 는 여기서만 import 한다 |
+| 화면(App Router, `frontend/app/`) | SCR-01 ~ SCR-03, 패널, 메뉴, 로그인 안내 | React 컴포넌트 |
+| 객차 엔진(`frontend/car/`) | 3D 그리기(Three.js), 걷기·앉기, 시점, 창밖과 날씨, 열차 시계 | React 와 Next.js 를 import 하지 않는 TypeScript 모듈. Three.js 는 여기서만 import 한다 |
 | 실시간 연결 | WebSocket 연결과 다시 연결, 메시지 변환 | 화면과 엔진은 이 모듈을 거쳐서만 서버 메시지를 받는다 |
 | 노선 데이터 | 역, 소요시간, 갈아타는 노선 | 시안 `lines.js` 의 값을 그대로 옮긴다 |
 
@@ -98,7 +101,8 @@ Caddy ── /                      → Next.js 가 내보낸 정적 파일
 ### 4.4 시안 옮기기
 
 - 객차(`app.js` 의 2D 캔버스)는 옮기지 않고 3D 객차 엔진으로 새로 만든다. 객차의 칸 배치, 노선 데이터, 열차 시계는 시안의 값을 따른다. 첫 화면, 패널, 메뉴처럼 HTML 로 된 부분은 React 컴포넌트로 옮긴다.
-- 디자인 토큰(`tokens.css`), 사진, 소리는 그대로 쓴다.
+- 디자인 토큰(`tokens.css`), 사진, 소리는 그대로 쓴다. 글꼴은 시안과 같은 것을 npm 패키지로 받아 우리 서버에서 내보낸다.
+- 시안과 3D 시험판은 비교용으로 `frontend/reference/` 에 두고 빌드와 검사에서 뺀다.
 - 옮기는 작업과 기능을 더하는 작업을 같은 PR 에 섞지 않는다. HTML 로 된 화면은 옮긴 뒤 시안과 비교해 같은지 확인하고 나서 기능을 붙인다.
 
 ### 4.5 객차 3D
