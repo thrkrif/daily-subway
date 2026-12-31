@@ -1,6 +1,6 @@
 # agent-harness 가 적용된 버전과 스택. install·upgrade 가 쓴다. 직접 고치지 않는다.
 # 예외: 아래에 upgrade=off 줄을 넣으면 upgrade.sh 가 이 프로젝트를 갱신하지 않는다(하네스에서 갈라져 나온 프로젝트).
-version=0.6.1
+version=0.7.2
 stack=spring-next
 source=https://github.com/thrkrif/agent-harness
 # 파일 기록 (file: 하네스가 마지막으로 넣은 내용, keep: 프로젝트 것을 유지하기로 한 파일)
@@ -8,9 +8,9 @@ file bd7166c5d9f248f3042962c29a64872855bc4a553e8d7fad6fb8ead4ae3b4612 tools/hook
 file ff7a1493f901f47ae72d3c66aacb17806c112e3d71289d2eb864f0f6270f3db8 tools/hooks-src/guard-bash.sh
 file 49029cb5c9d443cc8d52690fa9f75eff44e505cb4b9d25e4ec3d5c9d4c0abe62 tools/hooks-src/guard-files.sh
 file f6ee90c0f270bdc68d270d9c8759746499024087b01708c6235556677533f890 tools/hooks-src/run-guard.sh
-file df3e69e5bf1401b5a2ae3739a8d77404873c6c7aebb4c48d64ad976dae899409 tools/hooks-src/settings.template.json
+file d0c04dc228ce480ea20127941983cc79ad85587822a39510c21ccd89e5715a72 tools/hooks-src/settings.template.json
 file e796be2d1754ce90e7b9ad7ad7e2066cf32eed0b86161f9e87ff104c1e3cf05a tools/hooks-src/tests/run.sh
-file 4f3efcc588141c39c5262a1c47e67c0f46eb250d3918f3030f17d24dfcfa3f33 tools/hooks-ctl.sh
+file 77b87d0cb1b66d80d148f275b22ee35c36ab29a467013a6e557cfe64bb63260e tools/hooks-ctl.sh
 file 5514b34ec30137f3522317585a97e35d9ce6df992480609c1ffe71ca5fb35144 tools/git-policy.sh
 file eb34ae92ba07f63ae9dac1767d2839ce10c013f474231212d51bad21f9576187 tools/setup-git-hooks.sh
 file bb77e00c36a44bb1fd6b1106d00eb18b0b37fd6aa3648dcd4b09df4c687aa9a8 tools/tests/git-policy.sh
