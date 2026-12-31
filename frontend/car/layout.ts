@@ -57,10 +57,32 @@ export function seatAt(x: number, z: number): number | null {
   return index < 0 ? null : index;
 }
 
+type Point = { x: number; y: number; z: number };
+const SEAT_HEIGHT = 0.38;
+const BACKREST_TOP = 0.86;
+
+/** 시선이 의자에 닿는 곳. 등받이를 누르면 그 앞의 방석으로 본다. `seatAt` 에 넘겨 자리를 찾는다 */
+export function seatSpot(from: Point, direction: Point): { x: number; z: number } | null {
+  if (direction.z) {
+    const wall = Math.sign(direction.z) * HALF_WIDTH;
+    const distance = (wall - from.z) / direction.z;
+    const height = from.y + direction.y * distance;
+    if (distance > 0 && height >= SEAT_HEIGHT && height <= BACKREST_TOP) return { x: from.x + direction.x * distance, z: wall };
+  }
+  const distance = (SEAT_HEIGHT - from.y) / direction.y;
+  return distance > 0 && Number.isFinite(distance) ? { x: from.x + direction.x * distance, z: from.z + direction.z * distance } : null;
+}
+
 export type Room = { from: number; to: number; halfWidth: number };
 
 const cars: Room[] = CAR_TILES.map((car) => ({ from: toWorldX(car + 1), to: toWorldX(car + 28), halfWidth: HALF_WIDTH }));
 export const GANGWAY: Room = { from: cars[0].to, to: cars[1].from, halfWidth: 0.5 };
+
+/** 몇 호차인지. 연결 통로에서는 null */
+export function carNumberAt(x: number): number | null {
+  const index = cars.indexOf(roomAt(x));
+  return index < 0 ? null : index + 1;
+}
 
 /** 그 자리를 둘러싼 공간. 벽을 넘지 않게 할 때 쓴다 */
 export function roomAt(x: number): Room {

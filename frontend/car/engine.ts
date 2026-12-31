@@ -5,6 +5,7 @@ import { createCarBody } from "./carBody";
 import { watchControls } from "./controls";
 import type { Figure } from "./figure";
 import type { Spot } from "./floor";
+import { seatSpot } from "./layout";
 import { createPassengers } from "./passengers";
 import { createServerClock, type ServerClock } from "./serverClock";
 import { SIGN_FONT } from "./sign";
@@ -41,7 +42,7 @@ export function canDraw3d(): boolean {
 
 const SKY = "#d3eaf6";
 const VIEW_CHANGE_SECONDS = 0.8;
-const SEAT_HEIGHT = 0.38;
+const FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0));
 
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -82,8 +83,8 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     tap(clientX, clientY) {
       const { left, top, width, height } = canvas.getBoundingClientRect();
       raycaster.setFromCamera(new THREE.Vector2(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2), camera);
-      const floor = spotAt(raycaster.ray, 0);
-      const seat = spotAt(raycaster.ray, SEAT_HEIGHT);
+      const floor = raycaster.ray.intersectPlane(FLOOR, new THREE.Vector3());
+      const seat = seatSpot(raycaster.ray.origin, raycaster.ray.direction);
       if (floor && seat) cabin.tap({ seat, floor });
     },
     steer: (next) => (direction = next),
@@ -251,9 +252,6 @@ function createMark(inner: number, outer: number, color: string) {
 }
 
 /** 그 높이의 평면에서 화면의 점이 가리키는 자리 */
-function spotAt(ray: THREE.Ray, height: number): Spot | null {
-  return ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -height), new THREE.Vector3());
-}
 
 /** 창밖은 T-018 에서 만든다. 그때까지 객차가 떠 보이지 않게 바닥만 둔다 */
 function createGround() {
