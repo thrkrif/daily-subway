@@ -5,6 +5,8 @@ based_on:
   - docs/PRD.md@0.4
   - docs/ARCHITECTURE.md@0.2
   - docs/DATA-MODEL.md@0.1
+covers:
+  - backend/src/main/java/com/dailysubway/common/error/**
 ---
 
 # API — 오늘의 지하철
@@ -53,6 +55,8 @@ RFC 9457 problem details 에 `code` 를 더한다. 화면은 `code` 로 갈라 �
 | 409 | `SELF_NOT_ALLOWED` | 자신을 신고하거나 차단함 |
 | 429 | `CHAT_RATE_LIMITED` | 채팅을 너무 자주 보냄(PRD P-07). `Retry-After` 헤더에 기다릴 초를 준다 |
 | 500 | `INTERNAL_ERROR` | 서버 오류. 원인은 응답에 싣지 않는다 |
+
+표에 없는 HTTP 표준 오류(405, 415 등)는 `code` 없이 같은 형식으로 보낸다. 화면은 `status` 로 구분한다.
 
 ## 2. 로그인
 
