@@ -1,9 +1,19 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Icon } from "./icons";
 import styles from "./ride.module.css";
 
-/** 설정 버튼과 그 아래로 열리는 칸. Esc 를 누르거나 바깥을 누르면 닫힌다 */
-export function SettingsMenu({ children }: { children: ReactNode }) {
+type Props = {
+  icon: ComponentProps<typeof Icon>["name"];
+  label: string;
+  /** 감싸는 요소, 버튼, 열리는 칸의 모습 */
+  classNames: { root: string; button: string; menu: string };
+  pressed?: boolean;
+  shortcut?: string;
+  children: ReactNode;
+};
+
+/** 버튼과 그 옆에 열리는 칸. Esc 를 누르거나 바깥을 누르면 닫힌다 */
+export function MenuButton({ icon, label, classNames, pressed, shortcut, children }: Props) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -21,10 +31,10 @@ export function SettingsMenu({ children }: { children: ReactNode }) {
   return (
     <div
       ref={root}
-      className={styles.settings}
+      className={classNames.root}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return;
-        // 설정만 닫고 창밖 구경은 그대로 둔다
+        // 이 칸만 닫고 창밖 구경은 그대로 둔다
         e.stopPropagation();
         setOpen(false);
         button.current?.focus();
@@ -33,15 +43,17 @@ export function SettingsMenu({ children }: { children: ReactNode }) {
       <button
         ref={button}
         type="button"
-        className={styles.button}
+        className={classNames.button}
         aria-expanded={open}
         aria-controls={id}
+        aria-pressed={pressed}
+        aria-keyshortcuts={shortcut}
         onClick={() => setOpen(!open)}
       >
-        <Icon name="settings" />
-        <span>설정</span>
+        <Icon name={icon} />
+        <span>{label}</span>
       </button>
-      {open && <div id={id} className={styles.settingsMenu}>{children}</div>}
+      {open && <div id={id} className={`${styles.menu} ${classNames.menu}`}>{children}</div>}
     </div>
   );
 }

@@ -42,6 +42,8 @@ export type EngineOptions = {
   clock: ServerClock;
   /** 1초마다 화면 속도와 그린 양을 알린다 */
   onMeasure?: (measure: Measure) => void;
+  /** 화면을 그릴 때마다 열차의 속도(가장 빠를 때가 1)와 다리 위인지를 알린다. 소리를 맞출 때 쓴다 */
+  onRide?: (speed: number, onBridge: boolean, dt: number) => void;
 };
 
 /** 이 브라우저가 3D 를 그릴 수 있는지. 엔진을 만들기 전에 확인한다 */
@@ -59,7 +61,7 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixPoint = (a: Point, b: Point, t: number): Point => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), z: mix(a.z, b.z, t) });
 
-export function createCarEngine({ canvas, line, cabin, clock, onMeasure }: EngineOptions): CarEngine {
+export function createCarEngine({ canvas, line, cabin, clock, onMeasure, onRide }: EngineOptions): CarEngine {
   const renderer = createRenderer(canvas);
   const scene = new THREE.Scene();
   const fog = new THREE.Fog("#ffffff", 110, 560);
@@ -237,6 +239,7 @@ export function createCarEngine({ canvas, line, cabin, clock, onMeasure }: Engin
     // 한강 풍경을 골라도 역 안내는 실제 열차를 따른다(PRD FR-0205)
     body.setGuide(stationSign(train, line.stations), epoch / 1000);
     moveTrain(state, now / 1000, dt);
+    onRide?.(state.speed / MAX_SPEED, state.river !== null || railway.isRiver(state.track), dt);
     movePassengers(now / 1000, dt);
     moveCamera(cabin.figures[0], dt);
     moveOutside(state, train.nextStation, now / 1000, dt);

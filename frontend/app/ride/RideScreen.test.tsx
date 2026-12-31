@@ -6,6 +6,8 @@ import { RideScreen } from "./RideScreen";
 const push = vi.hoisted(() => vi.fn());
 const car = vi.hoisted(() => ({ supported: true, options: null as unknown, setView: vi.fn(), moveWindow: vi.fn(), setQuality: vi.fn(), setOutside: vi.fn(), dispose: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const sound = vi.hoisted(() => ({ play: vi.fn(), ride: vi.fn(), fadeOut: vi.fn(), dispose: vi.fn() }));
+vi.mock("./sound/sound", async (original) => ({ ...(await original<typeof import("./sound/sound")>()), createSound: () => sound }));
 vi.mock("@/car/engine", () => ({
   canDraw3d: () => car.supported,
   createCarEngine: (options: unknown) => {
@@ -136,6 +138,44 @@ describe("천장 LED", () => {
     cleanup();
     openOn(false);
     expect(screen.getByRole("button", { name: /노선 펼치기/ }).getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("소리", () => {
+  const press = (code: string) => fireEvent.keyDown(document.body, { code });
+
+  test("꺼진 채로 시작하고, 고른 것이 기기에 남는다", () => {
+    openOn(false);
+    expect(sound.play).toHaveBeenLastCalledWith({ music: "none", train: false });
+
+    click(tool("소리"));
+    click(screen.getByRole("radio", { name: "잔잔한 피아노" }));
+    click(screen.getByRole("checkbox", { name: "지하철 소리" }));
+    cleanup();
+    openOn(false);
+
+    expect(sound.play).toHaveBeenLastCalledWith({ music: "piano", train: true });
+    expect(tool("소리").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  test("단축키로 끄고, 다시 켜면 듣던 소리로 돌아온다", () => {
+    openOn(false);
+    press("KeyN");
+    expect(sound.play).toHaveBeenLastCalledWith({ music: "none", train: true });
+
+    click(tool("소리"));
+    click(screen.getByRole("radio", { name: "피아노 연주곡" }));
+    press("KeyN");
+    expect(sound.play).toHaveBeenLastCalledWith({ music: "none", train: false });
+    press("KeyN");
+    expect(sound.play).toHaveBeenLastCalledWith({ music: "recordings", train: true });
+  });
+
+  test("내리면 소리가 잦아든다", () => {
+    openOn(true);
+    click(screen.getAllByRole("link", { name: "내리기" })[0]);
+
+    expect(sound.fadeOut).toHaveBeenCalled();
   });
 });
 

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ComponentProps, MouseEvent } from "react";
+import type { ComponentProps, MouseEvent, ReactNode } from "react";
 import { Icon } from "./icons";
 import styles from "./ride.module.css";
 
@@ -21,11 +21,12 @@ function Tool({ icon, label, pressed, shortcut, onClick }: ToolProps) {
   );
 }
 
-/** 도구 막대 */
-export function Dock({ tools, onGetOff }: { tools: ToolProps[]; onGetOff(e: MouseEvent): void }) {
+/** 도구 막대. `children` 은 칸이 열리는 도구 */
+export function Dock({ tools, children, onGetOff }: { tools: ToolProps[]; children?: ReactNode; onGetOff(e: MouseEvent): void }) {
   return (
     <nav className={styles.dock} aria-label="도구">
       {tools.map((tool) => <Tool key={tool.icon} {...tool} />)}
+      {children}
       <Link className={`${styles.tool} ${styles.phoneOnly}`} href="/" onClick={onGetOff}>
         <Icon name="getOff" />
         <span>내리기</span>
