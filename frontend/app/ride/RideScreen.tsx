@@ -14,6 +14,7 @@ import { line2 } from "@/lines/lines";
 import { LoginDialog } from "../_member/LoginDialog";
 import { rememberRoom } from "../_member/returning";
 import { useMe } from "../_member/useMe";
+import { Arriving } from "./Arriving";
 import { BlockList } from "./BlockList";
 import { ChatPane } from "./chat/ChatPane";
 import { useBubbles } from "./chat/useBubbles";
@@ -76,6 +77,7 @@ function Ride() {
   const engine = useRef<CarEngine>(null);
   const [clock] = useState(createServerClock);
   const [crowd] = useState(crowdToMeasure);
+  const [ready, setReady] = useState(false);
   const [measure, setMeasure] = useState<Measure | null>(null);
 
   const [view, setView] = useState<"cutaway" | "follow">("cutaway");
@@ -112,7 +114,7 @@ function Ride() {
       },
     });
     const newEngine = createCarEngine({
-      canvas: canvas.current, line: line2, cabin: newCabin, clock, onMeasure: crowd ? setMeasure : undefined,
+      canvas: canvas.current, line: line2, cabin: newCabin, clock, onReady: () => setReady(true), onMeasure: crowd ? setMeasure : undefined,
       onRide: (speed, onBridge, dt) => sound.current?.ride(speed, onBridge, dt),
     });
     cabin.current = newCabin;
@@ -351,6 +353,7 @@ function Ride() {
       {loginOpen && <LoginDialog onStart={startLogin} onClose={() => setLoginOpen(false)} />}
       <p role="status" className={styles.toast} data-on={toast.on || undefined}>{toast.text}</p>
       {(status === "takenOver" || status === "full") && <RideEnded reason={status} onHome={() => router.push("/")} />}
+      {!ready && <Arriving />}
       {leaving && <div role="alert" className={styles.farewell}><p>근심, 걱정은<br />지하철에 두고 내리세요</p></div>}
     </div>
   );

@@ -43,6 +43,8 @@ export type EngineOptions = {
   line: LoopLine;
   cabin: Cabin;
   clock: ServerClock;
+  /** 첫 화면을 그렸다. 그 전에는 빈 화면이다 */
+  onReady?: () => void;
   /** 1초마다 화면 속도와 그린 양을 알린다 */
   onMeasure?: (measure: Measure) => void;
   /** 화면을 그릴 때마다 열차의 속도(가장 빠를 때가 1)와 다리 위인지를 알린다. 소리를 맞출 때 쓴다 */
@@ -66,7 +68,7 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixPoint = (a: Point, b: Point, t: number): Point => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), z: mix(a.z, b.z, t) });
 
-export function createCarEngine({ canvas, line, cabin, clock, onMeasure, onRide }: EngineOptions): CarEngine {
+export function createCarEngine({ canvas, line, cabin, clock, onReady, onMeasure, onRide }: EngineOptions): CarEngine {
   const renderer = createRenderer(canvas);
   const scene = new THREE.Scene();
   const fog = new THREE.Fog("#ffffff", 110, 560);
@@ -232,15 +234,17 @@ export function createCarEngine({ canvas, line, cabin, clock, onMeasure, onRide 
     light.setSunlight(outside.sunlight(state), dt);
   }
 
+  const phaseNow = (epoch: number) => (outsideChoice.timeOfDay === "auto" ? phaseAt(epoch) : outsideChoice.timeOfDay);
+
   let last = performance.now();
   let measuredAt = last;
   let frames = 0;
-  renderer.setAnimationLoop((now: number) => {
+  function draw(now: number) {
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
     last = now;
     const epoch = clock.now();
     const train = trainClock.at(epoch);
-    paint(outsideChoice.timeOfDay === "auto" ? phaseAt(epoch) : outsideChoice.timeOfDay);
+    paint(phaseNow(epoch));
     const state = ride.at(train, dt, reducedMotion.matches);
     // 한강 풍경을 골라도 역 안내는 실제 열차를 따른다(PRD FR-0205)
     body.setGuide(stationSign(train, line.stations), epoch / 1000);
@@ -258,7 +262,7 @@ export function createCarEngine({ canvas, line, cabin, clock, onMeasure, onRide 
       frames = 0;
       measuredAt = now;
     }
-  });
+  }
 
   const repaintSigns = () => {
     body.repaintSigns();
@@ -266,12 +270,27 @@ export function createCarEngine({ canvas, line, cabin, clock, onMeasure, onRide 
   };
   repaintSigns();
   let disposed = false;
+  void start();
   document.fonts.load(`800 40px ${SIGN_FONT}`, `이번 다음 역은 내릴 때는 ${line.stations.join("")}`).then(
     () => {
       if (!disposed) repaintSigns();
     },
     () => {},
   );
+
+  /** 셰이더를 다 만든 뒤에 그리기 시작한다. 그리면서 만들면 그동안 화면 전체가 멈춘다 */
+  async function start() {
+    // 화질과 창밖을 고른 뒤라야 쓸 셰이더가 정해진다. 엔진을 만든 쪽이 먼저 고르게 한다
+    await Promise.resolve();
+    if (disposed) return;
+    paint(phaseNow(clock.now()));
+    await renderer.compileAsync(scene, camera);
+    if (disposed) return;
+    last = measuredAt = performance.now();
+    draw(last);
+    renderer.setAnimationLoop(draw);
+    onReady?.();
+  }
 
   return {
     setView(next) {

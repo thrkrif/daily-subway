@@ -19,6 +19,26 @@ export function merge(geometries: THREE.BufferGeometry[]): THREE.BufferGeometry 
 /** 이보다 작게 깎은 모서리는 둥근 정도가 보이지 않아 한 번만 꺾는다 */
 const SMALL_RADIUS = 0.04;
 
+const made = new Map<string, THREE.BufferGeometry>();
+
+/** 만드는 데 오래 걸리는 도형을 크기마다 한 번만 만들고 베껴 준다. 객차에는 똑같은 방석과 창틀이 많다 */
+function copyOf(name: string, sizes: readonly number[], make: () => THREE.BufferGeometry): THREE.BufferGeometry {
+  const key = [name, ...sizes.map((size) => size.toFixed(4))].join();
+  let original = made.get(key);
+  if (!original) {
+    // 도형의 원래 클래스로 베끼면 처음부터 다시 계산한다
+    original = new THREE.BufferGeometry().copy(make());
+    made.set(key, original);
+  }
+  return original.clone();
+}
+
+/** 원점에 놓인, 모서리가 둥근 상자 */
+export function roundedBox(w: number, h: number, d: number, radius: number): THREE.BufferGeometry {
+  const r = Math.min(radius, w / 2.01, h / 2.01, d / 2.01);
+  return copyOf("box", [w, h, d, r], () => new RoundedBoxGeometry(w, h, d, radius < SMALL_RADIUS ? 1 : 3, r));
+}
+
 /** 색이 다른 도형을 한 번에 그리려고 색을 꼭짓점에 넣어 모은다. */
 export class Parts {
   private readonly list: THREE.BufferGeometry[] = [];
@@ -30,7 +50,7 @@ export class Parts {
     const count = g.attributes.position.count;
     const rgb = new THREE.Color(color).toArray();
     const colors = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) colors.set(rgb, i * 3);
+    for (let i = 0; i < colors.length; i++) colors[i] = rgb[i % 3];
     g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     g.deleteAttribute("uv");
     this.list.push(g);
@@ -41,9 +61,7 @@ export class Parts {
   /** 마주 보는 두 꼭짓점으로 상자를 놓는다. 축마다 어느 쪽을 먼저 써도 된다 */
   box([x0, x1]: Span, [y0, y1]: Span, [z0, z1]: Span, color: Paint, radius = 0): this {
     const w = Math.abs(x1 - x0), h = Math.abs(y1 - y0), d = Math.abs(z1 - z0);
-    const g = radius
-      ? new RoundedBoxGeometry(w, h, d, radius < SMALL_RADIUS ? 1 : 3, Math.min(radius, w / 2.01, h / 2.01, d / 2.01))
-      : new THREE.BoxGeometry(w, h, d);
+    const g = radius ? roundedBox(w, h, d, radius) : new THREE.BoxGeometry(w, h, d);
     return this.add(g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), color);
   }
 
@@ -56,10 +74,14 @@ export class Parts {
 
   /** 둥근 구멍이 뚫린 판. `radius` 는 판의 바깥 모서리 */
   frame([x0, x1]: Span, [y0, y1]: Span, [z0, z1]: Span, hole: Hole, color: Paint, radius = 0): this {
-    const shape = roundedRect(new THREE.Shape(), [x0, x1], [y0, y1], radius);
-    shape.holes.push(roundedRect(new THREE.Path(), hole.x, hole.y, hole.radius));
-    const g = new THREE.ExtrudeGeometry(shape, { depth: Math.abs(z1 - z0), bevelEnabled: false, curveSegments: 5 });
-    return this.add(g.translate(0, 0, Math.min(z0, z1)), color);
+    const outer = [0, x1 - x0, y0, y1] as const, inner = [hole.x[0] - x0, hole.x[1] - x0, ...hole.y] as const;
+    const depth = Math.abs(z1 - z0);
+    const g = copyOf("frame", [...outer, radius, ...inner, hole.radius, depth], () => {
+      const shape = roundedRect(new THREE.Shape(), outer, radius);
+      shape.holes.push(roundedRect(new THREE.Path(), inner, hole.radius));
+      return new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false, curveSegments: 5 });
+    });
+    return this.add(g.translate(x0, 0, Math.min(z0, z1)), color);
   }
 
   pole(x: number, [y0, y1]: Span, z: number, radius: number, color: Paint): this {
@@ -96,7 +118,7 @@ export class Parts {
   }
 }
 
-function roundedRect<T extends THREE.Path>(path: T, [x0, x1]: Span, [y0, y1]: Span, r: number): T {
+function roundedRect<T extends THREE.Path>(path: T, [x0, x1, y0, y1]: readonly [number, number, number, number], r: number): T {
   path.moveTo(x0 + r, y0).lineTo(x1 - r, y0).quadraticCurveTo(x1, y0, x1, y0 + r);
   path.lineTo(x1, y1 - r).quadraticCurveTo(x1, y1, x1 - r, y1);
   path.lineTo(x0 + r, y1).quadraticCurveTo(x0, y1, x0, y1 - r);

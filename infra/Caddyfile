@@ -15,6 +15,12 @@
 	# Next.js 가 내보낸 정적 파일. /ride 는 ride.html 이다
 	handle {
 		root * /srv
+		# 내용이 바뀌면 이름도 바뀌는 파일이라 다시 묻지 않게 한다
+		@named {
+			path /_next/static/*
+			file
+		}
+		header @named Cache-Control "public, max-age=31536000, immutable"
 		try_files {path} {path}.html
 		file_server
 	}
