@@ -2,7 +2,7 @@
 status: confirmed
 version: "0.1"
 based_on:
-  - docs/PRD.md@0.4
+  - docs/PRD.md@0.5
   - docs/DATA-MODEL.md@0.1
 covers:
   - backend/src/main/resources/db/migration/V4__create_report_and_block.sql

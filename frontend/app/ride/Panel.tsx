@@ -19,12 +19,12 @@ type Props = {
   onInvite(): void;
 };
 
-/** 참여자와 채팅 */
+/** 채팅과 참여자 */
 export function Panel({ tab, onTabChange, carNumber, myName, people, me, blocked, chat, onInvite }: Props) {
   const tabList = useRef<HTMLDivElement>(null);
   const tabs: { id: PanelTab; label: ReactNode }[] = [
-    { id: "people", label: <>참여자 <span className={styles.count}>{people.length + 1}</span></> },
     { id: "chat", label: "채팅" },
+    { id: "people", label: <>참여자 <span className={styles.count}>{people.length + 1}</span></> },
   ];
 
   function moveTab(e: KeyboardEvent) {
@@ -38,7 +38,7 @@ export function Panel({ tab, onTabChange, carNumber, myName, people, me, blocked
   }
 
   return (
-    <aside className={styles.panel} aria-label="참여자와 채팅">
+    <aside className={styles.panel} aria-label="채팅과 참여자">
       <div className={styles.tabs} role="tablist" aria-label="패널" ref={tabList} onKeyDown={moveTab}>
         {tabs.map(({ id, label }) => (
           <button

@@ -1,7 +1,7 @@
 ---
 status: confirmed
 based_on:
-  - docs/PRD.md@0.4
+  - docs/PRD.md@0.5
 ---
 
 # ADR-0001: 기술 스택

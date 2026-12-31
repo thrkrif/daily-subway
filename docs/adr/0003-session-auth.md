@@ -1,7 +1,7 @@
 ---
 status: confirmed
 based_on:
-  - docs/PRD.md@0.4
+  - docs/PRD.md@0.5
 ---
 
 # ADR-0003: 로그인 상태는 서버 세션과 쿠키로 유지한다
