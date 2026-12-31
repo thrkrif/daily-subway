@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export type Span = readonly [number, number];
+export type Vector = readonly [number, number, number];
 
 /** 도형을 모아 하나로 합친다. 합치지 않으면 도형마다 따로 그려 느려진다(ARCHITECTURE 4.5). */
 export function merge(geometries: THREE.BufferGeometry[]): THREE.BufferGeometry {
@@ -38,6 +39,25 @@ export class Parts {
 
   pole(x: number, [y0, y1]: Span, z: number, radius: number, color: string): this {
     return this.add(new THREE.CylinderGeometry(radius, radius, y1 - y0, 10).translate(x, (y0 + y1) / 2, z), color);
+  }
+
+  /** 두 점을 잇는 막대 */
+  beam(from: Vector, to: Vector, radius: number, color: string, endRadius = radius): this {
+    const start = new THREE.Vector3(...from), end = new THREE.Vector3(...to);
+    const way = end.clone().sub(start);
+    const g = new THREE.CylinderGeometry(endRadius, radius, way.length(), 7);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), way.normalize()));
+    const { x, y, z } = start.add(end).multiplyScalar(0.5);
+    return this.add(g.translate(x, y, z), color);
+  }
+
+  /** 아래와 위의 굵기가 다른 원기둥. 원점에 세운다 */
+  cone([y0, y1]: Span, bottom: number, top: number, color: string, sides = 18): this {
+    return this.add(new THREE.CylinderGeometry(top, bottom, y1 - y0, sides).translate(0, (y0 + y1) / 2, 0), color);
+  }
+
+  ball([x, y, z]: Vector, radius: number, color: string): this {
+    return this.add(new THREE.SphereGeometry(radius, 8, 6).translate(x, y, z), color);
   }
 
   build(): THREE.BufferGeometry {

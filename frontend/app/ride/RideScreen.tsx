@@ -1,20 +1,36 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { createCabin, type Cabin } from "@/car/cabin";
 import { canDraw3d, createCarEngine, type CarEngine, type Measure, type Quality } from "@/car/engine";
-import type { ViewMode } from "@/car/view";
+import { DEFAULT_CHOICE, type OutsideChoice } from "@/car/outside/choice";
+import { createServerClock } from "@/car/serverClock";
 import { line2 } from "@/lines/lines";
 import { Choice } from "./Choice";
+import { Dock } from "./Dock";
+import { MenuButton } from "./MenuButton";
+import { Minimap } from "./Minimap";
+import { OutsideChoices } from "./OutsideChoices";
+import { Panel, type PanelTab } from "./Panel";
 import styles from "./ride.module.css";
-import { loadNpcCount, loadQuality, NPC_COUNTS, saveNpcCount, saveQuality, type NpcCount } from "./settings";
+import { RideHeader } from "./RideHeader";
+import { loadNpcCount, loadQuality, loadScenery, loadWeather, NPC_COUNTS, saveNpcCount, saveQuality, saveScenery, saveWeather } from "./settings";
+import { SoundMenu } from "./SoundMenu";
+import { StationGuide } from "./StationGuide";
+import { useNotice } from "./useNotice";
+import { useSound } from "./useSound";
 
 const QUALITIES: { value: Quality; label: string }[] = [
   { value: "high", label: "높음" },
   { value: "light", label: "가볍게" },
 ];
 const NPC_OPTIONS = NPC_COUNTS.map((value) => ({ value, label: `${value}명` }));
+/** 방 이름은 노선의 키다(API 5장). 첫 버전은 2호선 하나다 */
+const ROOM = "line2";
+const NOTICE_MS = 2200;
+const FAREWELL_MS = 1300;
 
 /** 주소에 `crowd=100` 을 붙이면 그 수만큼 채우고 화면 속도를 보여 준다. PRD 8장의 화면 속도를 잴 때 쓴다. */
 function crowdToMeasure(): number | null {
@@ -39,64 +55,201 @@ function Unsupported() {
 }
 
 function Ride() {
+  const router = useRouter();
   const canvas = useRef<HTMLCanvasElement>(null);
   const cabin = useRef<Cabin>(null);
   const engine = useRef<CarEngine>(null);
+  const [clock] = useState(createServerClock);
   const [crowd] = useState(crowdToMeasure);
-  const [view, setView] = useState<ViewMode>("cutaway");
+  const [measure, setMeasure] = useState<Measure | null>(null);
+
+  const [view, setView] = useState<"cutaway" | "follow">("cutaway");
+  /** 창밖 구경. 마치면 보던 시점으로 돌아간다 */
+  const [atWindow, setAtWindow] = useState(false);
   const [quality, setQuality] = useState(loadQuality);
+  const [outside, setOutside] = useState<OutsideChoice>(() => ({ ...DEFAULT_CHOICE, scenery: loadScenery(), weather: loadWeather() }));
+  const { sound, choice: soundChoice, recording, choose: chooseSound, toggle: toggleSound } = useSound();
   const [npcCount, setNpcCount] = useState(loadNpcCount);
+  const [minimapOpen, setMinimapOpen] = useState(true);
+  // 휴대폰에서는 객차가 먼저 보이게 패널을 닫고 시작한다
+  const [panelOpen, setPanelOpen] = useState(() => !matchMedia("(max-width: 40rem)").matches);
+  const [tab, setTab] = useState<PanelTab>("people");
+
   /** 처음에는 null. 앉거나 일어선 뒤에만 스크린리더에 알린다 */
   const [sitting, setSitting] = useState<boolean | null>(null);
-  const [measure, setMeasure] = useState<Measure | null>(null);
+  const [carNumber, setCarNumber] = useState(1);
+  const [leaving, setLeaving] = useState(false);
+  const [carNotice, showCarNotice] = useNotice(NOTICE_MS, "1호차");
+  const [greeting] = useNotice(NOTICE_MS, "오늘도 좋은 하루 보내세요");
+  const [toast, showToast] = useNotice(2000);
 
   useEffect(() => {
     if (!canvas.current) return;
-    const newCabin = createCabin({ npcCount: 0, onSeatChange: (seat) => setSitting(seat !== null) });
-    const newEngine = createCarEngine({ canvas: canvas.current, line: line2, cabin: newCabin, onMeasure: crowd ? setMeasure : undefined });
+    const newCabin = createCabin({
+      npcCount: 0,
+      onSeatChange: (seat) => setSitting(seat !== null),
+      onCarChange: (number) => {
+        setCarNumber(number);
+        showCarNotice(`${number}호차`);
+      },
+    });
+    const newEngine = createCarEngine({
+      canvas: canvas.current, line: line2, cabin: newCabin, clock, onMeasure: crowd ? setMeasure : undefined,
+      onRide: (speed, onBridge, dt) => sound.current?.ride(speed, onBridge, dt),
+    });
     cabin.current = newCabin;
     engine.current = newEngine;
     return () => newEngine.dispose();
-  }, [crowd]);
+  }, [clock, crowd, showCarNotice, sound]);
 
   useEffect(() => cabin.current?.setNpcCount(crowd ?? npcCount), [crowd, npcCount]);
-  useEffect(() => engine.current?.setView(view), [view]);
+  useEffect(() => engine.current?.setView(atWindow ? "window" : view), [view, atWindow]);
   useEffect(() => engine.current?.setQuality(quality), [quality]);
+  useEffect(() => engine.current?.setOutside(outside), [outside]);
 
-  function chooseNpcCount(count: NpcCount) {
-    setNpcCount(count);
-    saveNpcCount(count);
+  useEffect(() => {
+    if (!leaving) return;
+    sound.current?.fadeOut(FAREWELL_MS / 1000);
+    const timer = setTimeout(() => router.push("/"), FAREWELL_MS);
+    return () => clearTimeout(timer);
+  }, [leaving, router, sound]);
+
+  useEffect(() => {
+    const shortcuts: Record<string, () => void> = {
+      KeyM: () => setMinimapOpen((open) => !open),
+      KeyP: () => setPanelOpen((open) => !open),
+      KeyB: () => setAtWindow((now) => !now),
+      // 창밖을 보는 동안에는 시점 버튼이 없으므로 단축키도 쓰지 않는다
+      KeyV: () => !atWindow && setView((now) => (now === "follow" ? "cutaway" : "follow")),
+      KeyN: toggleSound,
+      Escape: () => setAtWindow(false),
+    };
+    const press = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.target instanceof Element && e.target.closest("input, textarea, select")) return;
+      shortcuts[e.code]?.();
+    };
+    addEventListener("keydown", press);
+    return () => removeEventListener("keydown", press);
+  });
+
+  function getOff(e: MouseEvent) {
+    // 새 탭으로 여는 것은 내리는 것이 아니다
+    if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    setLeaving(true);
   }
 
-  function chooseQuality(next: Quality) {
-    setQuality(next);
-    saveQuality(next);
+  async function copyInvite() {
+    const link = new URL(location.pathname, location.origin);
+    link.searchParams.set("line", ROOM);
+    try {
+      await navigator.clipboard.writeText(link.href);
+      showToast("초대 링크를 복사했어요");
+    } catch {
+      showToast("복사하지 못했어요. 주소창의 링크를 직접 복사해 주세요");
+    }
   }
+
+  function toggleSeat() {
+    cabin.current?.toggleSeat();
+    // 이어서 방향키와 Space 를 쓸 수 있게 객차로 돌아간다
+    canvas.current?.focus({ preventScroll: true });
+  }
+
+  function lookOutside() {
+    setAtWindow(!atWindow);
+    // 이어서 방향키로 창문을 옮길 수 있게 객차로 돌아간다
+    canvas.current?.focus({ preventScroll: true });
+  }
+
+  const chatOpen = panelOpen && tab === "chat";
+  function toggleChat() {
+    setTab("chat");
+    setPanelOpen(!chatOpen);
+  }
+
+  const settings = (
+    <MenuButton icon="settings" label="설정" classNames={{ root: styles.settings, button: styles.button, menu: styles.settingsMenu }}>
+      <OutsideChoices
+        value={outside}
+        onChange={(next) => {
+          setOutside(next);
+          // 행사와 시간대는 기억하지 않는다(PRD FR-0505)
+          saveScenery(next.scenery);
+          saveWeather(next.weather);
+        }}
+      />
+      <Choice
+        legend="배경 승객"
+        options={NPC_OPTIONS}
+        value={crowd ? null : npcCount}
+        onChange={(count) => {
+          setNpcCount(count);
+          saveNpcCount(count);
+        }}
+      />
+      <Choice
+        legend="화질"
+        options={QUALITIES}
+        value={quality}
+        onChange={(next) => {
+          setQuality(next);
+          saveQuality(next);
+        }}
+      />
+    </MenuButton>
+  );
 
   return (
-    <main className={styles.ride}>
-      <h1 className="visually-hidden">2호선 지하철 안</h1>
-      <canvas
-        ref={canvas}
-        className={styles.view}
-        tabIndex={0}
-        role="application"
-        aria-label="2호선 객차 두 칸. 방향키로 걷고 Space로 앉거나 일어나요."
-      />
-      <p role="status" className="visually-hidden">{sitting === null ? "" : sitting ? "자리에 앉았어요." : "자리에서 일어났어요."}</p>
-      {measure && (
-        <p className={styles.measure}>
-          <b>{Math.round(measure.fps)} fps</b> 승객 {crowd}명 · 삼각형 {(measure.triangles / 10_000).toFixed(1)}만 개 · 그리기 {measure.calls}회
-        </p>
-      )}
-      <div className={styles.tools}>
-        <button type="button" onClick={() => cabin.current?.toggleSeat()}>{sitting ? "일어서기" : "앉기"}</button>
-        <button type="button" aria-pressed={view === "follow"} onClick={() => setView(view === "follow" ? "cutaway" : "follow")}>
-          등 뒤 시점
-        </button>
-        <Choice legend="배경 승객" options={NPC_OPTIONS} value={crowd ? null : npcCount} onChange={chooseNpcCount} />
-        <Choice legend="화질" options={QUALITIES} value={quality} onChange={chooseQuality} />
-      </div>
-    </main>
+    <div className={styles.app} data-panel={panelOpen || undefined}>
+      <RideHeader lineName={line2.name} settings={settings} onInvite={copyInvite} onGetOff={getOff} />
+
+      <main className={styles.stage}>
+        <canvas
+          ref={canvas}
+          className={styles.view}
+          tabIndex={0}
+          role="application"
+          aria-label="2호선 객차 두 칸"
+          aria-describedby="hint"
+        />
+        <p id="hint" className={styles.hint}>{atWindow ? "좌우 방향키로 창문을 옮기고, Esc로 돌아가요." : "방향키로 걷고, Space로 앉아요."}</p>
+        <p role="status" className="visually-hidden">{atWindow ? "창밖을 보고 있어요." : ""}</p>
+        <p role="status" className="visually-hidden">{sitting === null ? "" : sitting ? "자리에 앉았어요." : "자리에서 일어났어요."}</p>
+        <StationGuide clock={clock} />
+        <div className={styles.notices}>
+          <p role="status" className={styles.carNotice} data-on={carNotice.on || undefined}>{carNotice.text}</p>
+          <p className={styles.greeting} data-on={greeting.on || undefined}>{greeting.text}</p>
+        </div>
+        {minimapOpen && <Minimap cabin={cabin} />}
+        {measure && (
+          <p className={styles.measure}>
+            <b>{Math.round(measure.fps)} fps</b> 승객 {crowd}명 · 삼각형 {(measure.triangles / 10_000).toFixed(1)}만 개 · 그리기 {measure.calls}회
+          </p>
+        )}
+        <Dock
+          onGetOff={getOff}
+          tools={[
+            { icon: "minimap", label: "미니맵", pressed: minimapOpen, shortcut: "M", onClick: () => setMinimapOpen(!minimapOpen) },
+            { icon: "panel", label: "패널", pressed: panelOpen, shortcut: "P", onClick: () => setPanelOpen(!panelOpen) },
+            ...(atWindow
+              ? [{ icon: "nextWindow" as const, label: "옆 창문", onClick: () => engine.current?.moveWindow(1) }]
+              : [
+                  { icon: "seat" as const, label: sitting ? "일어서기" : "앉기", shortcut: "Space", onClick: toggleSeat },
+                  { icon: "view" as const, label: "등 뒤", pressed: view === "follow", shortcut: "V", onClick: () => setView(view === "follow" ? "cutaway" : "follow") },
+                ]),
+            { icon: "window", label: atWindow ? "그만 보기" : "창밖", shortcut: atWindow ? "Escape" : "B", onClick: lookOutside },
+            { icon: "chat", label: "채팅", pressed: chatOpen, onClick: toggleChat },
+          ]}
+        >
+          <SoundMenu choice={soundChoice} recording={recording} onChange={chooseSound} />
+        </Dock>
+      </main>
+
+      {panelOpen && <Panel tab={tab} onTabChange={setTab} carNumber={carNumber} onInvite={copyInvite} />}
+      <p role="status" className={styles.toast} data-on={toast.on || undefined}>{toast.text}</p>
+      {leaving && <div role="alert" className={styles.farewell}><p>근심, 걱정은<br />지하철에 두고 내리세요</p></div>}
+    </div>
   );
 }

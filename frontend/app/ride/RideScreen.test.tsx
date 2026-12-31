@@ -1,12 +1,278 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { EngineOptions } from "@/car/engine";
 import { RideScreen } from "./RideScreen";
 
-test("3D 를 쓸 수 없는 브라우저에는 안내를 보여 준다", () => {
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+const push = vi.hoisted(() => vi.fn());
+const car = vi.hoisted(() => ({ supported: true, options: null as unknown, setView: vi.fn(), moveWindow: vi.fn(), setQuality: vi.fn(), setOutside: vi.fn(), dispose: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+const sound = vi.hoisted(() => ({ play: vi.fn(), ride: vi.fn(), fadeOut: vi.fn(), dispose: vi.fn() }));
+vi.mock("./sound/sound", async (original) => ({ ...(await original<typeof import("./sound/sound")>()), createSound: () => sound }));
+vi.mock("@/car/engine", () => ({
+  canDraw3d: () => car.supported,
+  createCarEngine: (options: unknown) => {
+    car.options = options;
+    return car;
+  },
+}));
 
+const cabin = () => (car.options as EngineOptions).cabin;
+const tool = (name: string) => within(screen.getByRole("navigation", { name: "도구" })).getByRole("button", { name });
+const click = (element: HTMLElement) => fireEvent.click(element);
+const ride = (seconds: number) =>
+  act(() => {
+    for (let i = 0; i < seconds * 30; i++) cabin().update(1 / 30);
+  });
+/** 휴대폰 너비로 여는지 */
+const openOn = (phone: boolean) => {
+  window.matchMedia = vi.fn().mockReturnValue({ matches: phone });
   render(<RideScreen />);
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  car.supported = true;
+});
+
+test("3D 를 쓸 수 없는 브라우저에는 안내를 보여 준다", () => {
+  car.supported = false;
+  openOn(false);
 
   expect(screen.getByRole("heading").textContent).toBe("이 브라우저에서는 지하철을 그릴 수 없어요");
   expect(screen.getByRole("link", { name: "첫 화면으로" }).getAttribute("href")).toBe("/");
+});
+
+describe("패널", () => {
+  test("넓은 화면에서는 열린 채로, 휴대폰에서는 닫힌 채로 시작한다", () => {
+    openOn(false);
+    expect(screen.getByRole("complementary")).toBeTruthy();
+    expect(tool("패널").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  test("휴대폰에서는 도구 막대로 연다", () => {
+    openOn(true);
+    expect(screen.queryByRole("complementary")).toBeNull();
+
+    click(tool("패널"));
+
+    expect(screen.getByRole("complementary")).toBeTruthy();
+  });
+
+  test("참여자에는 NPC 를 세지 않고 나와 내가 있는 칸만 보인다", () => {
+    openOn(false);
+
+    expect(screen.getByRole("tab", { name: "참여자 1" }).getAttribute("aria-selected")).toBe("true");
+    expect(within(screen.getByRole("tabpanel")).getByRole("listitem").textContent).toBe("나1호차");
+
+    act(() => cabin().tap({ seat: { x: 8, z: 0 }, floor: { x: 8, z: 0 } }));
+    ride(12);
+    expect(within(screen.getByRole("tabpanel")).getByRole("listitem").textContent).toBe("나2호차");
+  });
+
+  test("채팅 버튼은 채팅을 열고, 다시 누르면 패널을 닫는다", () => {
+    openOn(true);
+
+    click(tool("채팅"));
+    expect(screen.getByRole("tab", { name: "채팅" }).getAttribute("aria-selected")).toBe("true");
+    expect(tool("채팅").getAttribute("aria-pressed")).toBe("true");
+    click(tool("채팅"));
+
+    expect(screen.queryByRole("complementary")).toBeNull();
+  });
+
+  test("화살표로 탭을 옮긴다", () => {
+    openOn(false);
+
+    fireEvent.keyDown(screen.getByRole("tab", { name: /참여자/ }), { key: "ArrowRight" });
+
+    const chat = screen.getByRole("tab", { name: "채팅" });
+    expect(chat.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(chat);
+  });
+});
+
+test("미니맵을 단축키와 버튼으로 열고 닫는다", () => {
+  openOn(false);
+  expect(tool("미니맵").getAttribute("aria-pressed")).toBe("true");
+
+  fireEvent.keyDown(document.body, { code: "KeyM" });
+  expect(tool("미니맵").getAttribute("aria-pressed")).toBe("false");
+  expect(screen.queryByTestId("minimap")).toBeNull();
+
+  click(tool("미니맵"));
+  expect(screen.getByTestId("minimap")).toBeTruthy();
+});
+
+test("앉으면 버튼이 일어서기로 바뀌고 스크린리더에 알린다", () => {
+  openOn(false);
+
+  click(tool("앉기"));
+  ride(6);
+
+  expect(tool("일어서기")).toBeTruthy();
+  expect(screen.getByText("자리에 앉았어요.")).toBeTruthy();
+});
+
+test("설정에서 고른 배경 승객 수가 바로 바뀌고 기기에 남는다", () => {
+  openOn(false);
+  expect(cabin().figures).toHaveLength(11);
+
+  click(screen.getByRole("button", { name: "설정" }));
+  click(screen.getByRole("radio", { name: "20명" }));
+
+  expect(cabin().figures).toHaveLength(21);
+  expect(localStorage.getItem("subway.npcCount")).toBe("20");
+  fireEvent.keyDown(screen.getByRole("radio", { name: "20명" }), { key: "Escape" });
+  expect(screen.queryByRole("radio", { name: "20명" })).toBeNull();
+});
+
+describe("천장 LED", () => {
+  test("노선을 접으면 다음에 탈 때도 접혀 있다", () => {
+    openOn(false);
+    expect(screen.getByRole("list", { name: "앞뒤 역" }).children).toHaveLength(5);
+
+    click(screen.getByRole("button", { name: /노선 접기/ }));
+    expect(screen.queryByRole("list", { name: "앞뒤 역" })).toBeNull();
+
+    cleanup();
+    openOn(false);
+    expect(screen.getByRole("button", { name: /노선 펼치기/ }).getAttribute("aria-expanded")).toBe("false");
+  });
+});
+
+describe("소리", () => {
+  const press = (code: string) => fireEvent.keyDown(document.body, { code });
+
+  test("꺼진 채로 시작하고, 고른 것이 기기에 남는다", () => {
+    openOn(false);
+    expect(sound.play).toHaveBeenLastCalledWith({ music: "none", train: false });
+
+    click(tool("소리"));
+    click(screen.getByRole("radio", { name: "잔잔한 피아노" }));
+    click(screen.getByRole("checkbox", { name: "지하철 소리" }));
+    cleanup();
+    openOn(false);
+
+    expect(sound.play).toHaveBeenLastCalledWith({ music: "piano", train: true });
+    expect(tool("소리").getAttribute("aria-pressed")).toBe("true");
+  });
+
+  test("단축키로 끄고, 다시 켜면 듣던 소리로 돌아온다", () => {
+    openOn(false);
+    press("KeyN");
+    expect(sound.play).toHaveBeenLastCalledWith({ music: "none", train: true });
+
+    click(tool("소리"));
+    click(screen.getByRole("radio", { name: "피아노 연주곡" }));
+    press("KeyN");
+    expect(sound.play).toHaveBeenLastCalledWith({ music: "none", train: false });
+    press("KeyN");
+    expect(sound.play).toHaveBeenLastCalledWith({ music: "recordings", train: true });
+  });
+
+  test("내리면 소리가 잦아든다", () => {
+    openOn(true);
+    click(screen.getAllByRole("link", { name: "내리기" })[0]);
+
+    expect(sound.fadeOut).toHaveBeenCalled();
+  });
+});
+
+describe("창밖 구경", () => {
+  const press = (code: string, target: Element = document.body) => fireEvent.keyDown(target, { code, key: code });
+
+  test("창문 앞으로 갔다가 보던 시점으로 돌아온다", () => {
+    openOn(true);
+    click(tool("등 뒤"));
+
+    click(tool("창밖"));
+    expect(car.setView).toHaveBeenLastCalledWith("window");
+    expect(screen.queryByRole("button", { name: "앉기" })).toBeNull();
+    click(tool("옆 창문"));
+    expect(car.moveWindow).toHaveBeenLastCalledWith(1);
+
+    click(tool("그만 보기"));
+    expect(car.setView).toHaveBeenLastCalledWith("follow");
+  });
+
+  test("키보드로 들어가고 나온다", () => {
+    openOn(false);
+
+    press("KeyB");
+    press("KeyV");
+    expect(car.setView).toHaveBeenLastCalledWith("window");
+    press("Escape");
+    expect(car.setView).toHaveBeenLastCalledWith("cutaway");
+  });
+
+  test("설정을 Esc 로 닫아도 창밖 구경은 이어진다", () => {
+    openOn(false);
+    click(tool("창밖"));
+    click(screen.getByRole("button", { name: "설정" }));
+
+    press("Escape", screen.getByRole("radio", { name: "낮" }));
+
+    expect(screen.queryByRole("radio", { name: "낮" })).toBeNull();
+    expect(car.setView).toHaveBeenLastCalledWith("window");
+  });
+});
+
+describe("창밖", () => {
+  const pick = (name: string) => click(screen.getByRole("radio", { name }));
+
+  test("풍경과 날씨는 기기에 남고, 시간대와 행사는 남지 않는다", () => {
+    openOn(false);
+    expect(car.setOutside).toHaveBeenLastCalledWith({ scenery: "live", event: "none", timeOfDay: "auto", weather: "clear" });
+
+    click(screen.getByRole("button", { name: "설정" }));
+    pick("잠실 한강");
+    pick("비");
+    pick("밤");
+    pick("드론쇼");
+    expect(car.setOutside).toHaveBeenLastCalledWith({ scenery: "jamsil", event: "drones", timeOfDay: "night", weather: "rain" });
+
+    cleanup();
+    openOn(false);
+    expect(car.setOutside).toHaveBeenLastCalledWith({ scenery: "jamsil", event: "none", timeOfDay: "auto", weather: "rain" });
+  });
+
+  test("행사를 고르면 풍경과 시간대도 화면에서 함께 바뀐다", () => {
+    vi.setSystemTime(new Date("2026-12-31T12:00:00+09:00"));
+    openOn(false);
+    click(screen.getByRole("button", { name: "설정" }));
+
+    pick("불꽃놀이");
+
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "당산 한강" }).checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: "밤" }).checked).toBe(true);
+    vi.useRealTimers();
+  });
+});
+
+test("초대 링크에는 방만 담는다", async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+  history.replaceState(null, "", "/ride?line=line2&crowd=3&tab=chat");
+  openOn(false);
+
+  click(screen.getAllByRole("button", { name: "초대 링크 복사" })[0]);
+
+  expect(writeText).toHaveBeenCalledWith(`${location.origin}/ride?line=line2`);
+  expect(await screen.findByText("초대 링크를 복사했어요")).toBeTruthy();
+  vi.unstubAllGlobals();
+  history.replaceState(null, "", "/");
+});
+
+test("내리면 인사를 보여 준 뒤 첫 화면으로 간다", () => {
+  vi.useFakeTimers();
+  openOn(false);
+
+  click(screen.getAllByRole("link", { name: "내리기" })[0]);
+  expect(screen.getByText(/근심, 걱정은/)).toBeTruthy();
+  expect(push).not.toHaveBeenCalled();
+  act(() => vi.advanceTimersByTime(2000));
+
+  expect(push).toHaveBeenCalledWith("/");
+  vi.useRealTimers();
 });

@@ -1,15 +1,25 @@
 import * as THREE from "three";
 import type { LoopLine } from "@/lines/lines";
 import type { Cabin } from "./cabin";
-import { createCarBody } from "./carBody";
+import { createCarBody, DOOR_TRAVEL } from "./carBody";
 import { watchControls } from "./controls";
 import type { Figure } from "./figure";
 import type { Spot } from "./floor";
+import { stationSign } from "./guide";
+import { seatSpot, windowsNear } from "./layout";
+import { createLight } from "./light";
+import { createOutside } from "./outside/outside";
+import { DEFAULT_CHOICE, isDark, type OutsideChoice } from "./outside/choice";
+import { phaseAt, type Phase } from "./outside/phase";
+import { createRailway } from "./outside/railway";
+import { createRide, type RideState } from "./outside/ride";
+import { paletteFor } from "./outside/weather";
 import { createPassengers } from "./passengers";
-import { createServerClock, type ServerClock } from "./serverClock";
+import type { ServerClock } from "./serverClock";
 import { SIGN_FONT } from "./sign";
-import { createTrainClock, MAX_SPEED, type TrainState } from "./trainClock";
-import { createOrbit, cutawayPose, drag, followPose, hiddenWalls, zoom, type Orbit, type Point, type Pose, type ViewMode } from "./view";
+import { createTrainClock, MAX_SPEED } from "./trainClock";
+import { blocksWindow, createOrbit, cutawayPose, drag, followPose, hiddenWalls, windowPose, zoom, type Orbit, type Point, type Pose, type ViewMode } from "./view";
+import { createWindowFilm } from "./windowFilm";
 
 /** 화질. "light" 는 해상도를 낮추고 그림자를 뺀다 */
 export type Quality = "high" | "light";
@@ -18,7 +28,10 @@ export type Measure = { fps: number; triangles: number; calls: number };
 
 export type CarEngine = {
   setView(view: ViewMode): void;
+  /** 창밖 구경에서 옆 창문으로 옮긴다. 끝에서는 반대쪽 끝으로 간다. 1 은 오른쪽, -1 은 왼쪽 */
+  moveWindow(step: 1 | -1): void;
   setQuality(quality: Quality): void;
+  setOutside(choice: OutsideChoice): void;
   dispose(): void;
 };
 
@@ -26,9 +39,11 @@ export type EngineOptions = {
   canvas: HTMLCanvasElement;
   line: LoopLine;
   cabin: Cabin;
-  clock?: ServerClock;
+  clock: ServerClock;
   /** 1초마다 화면 속도와 그린 양을 알린다 */
   onMeasure?: (measure: Measure) => void;
+  /** 화면을 그릴 때마다 열차의 속도(가장 빠를 때가 1)와 다리 위인지를 알린다. 소리를 맞출 때 쓴다 */
+  onRide?: (speed: number, onBridge: boolean, dt: number) => void;
 };
 
 /** 이 브라우저가 3D 를 그릴 수 있는지. 엔진을 만들기 전에 확인한다 */
@@ -39,32 +54,37 @@ export function canDraw3d(): boolean {
   return context !== null;
 }
 
-const SKY = "#d3eaf6";
 const VIEW_CHANGE_SECONDS = 0.8;
-const SEAT_HEIGHT = 0.38;
+const FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0));
 
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixPoint = (a: Point, b: Point, t: number): Point => ({ x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), z: mix(a.z, b.z, t) });
 
-export function createCarEngine({ canvas, line, cabin, clock = createServerClock(), onMeasure }: EngineOptions): CarEngine {
+export function createCarEngine({ canvas, line, cabin, clock, onMeasure, onRide }: EngineOptions): CarEngine {
   const renderer = createRenderer(canvas);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(SKY);
-  scene.fog = new THREE.Fog(SKY, 40, 160);
-  const camera = new THREE.PerspectiveCamera(39, 1, 0.1, 300);
+  const fog = new THREE.Fog("#ffffff", 110, 560);
+  scene.fog = fog;
+  const camera = new THREE.PerspectiveCamera(39, 1, 0.1, 700);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const body = createCarBody(lit);
+  const windowFilm = createWindowFilm();
+  const body = createCarBody(lit, windowFilm.material);
   const passengers = createPassengers(lit);
   const light = createLight();
   const myMark = createMark(0.27, 0.32, "#2fa85a");
   const goalMark = createMark(0.12, 0.17, "#1f7a3f");
-  scene.add(body.group, passengers.group, light.group, myMark, goalMark, createGround());
-
   const trainClock = createTrainClock(line);
-  const orbits: Record<ViewMode, Orbit> = { cutaway: createOrbit("cutaway"), follow: createOrbit("follow") };
+  const railway = createRailway(line, trainClock);
+  const ride = createRide(railway);
+  const outside = createOutside({ line, clock: trainClock, railway, doorTravel: DOOR_TRAVEL });
+  scene.add(outside.group, body.group, passengers.group, light.group, myMark, goalMark);
+
+  const orbits: Record<ViewMode, Orbit> = { cutaway: createOrbit("cutaway"), follow: createOrbit("follow"), window: createOrbit("window") };
+  /** 창밖 구경: 고른 창문의 차례와, 그 창문을 따라가는 카메라의 자리 */
+  let windows = windowsNear(0), windowIndex = 0, windowX = 0;
   let view: ViewMode = "cutaway";
   let drawn: Cabin["figures"] | null = null;
   let direction: Spot | null = null;
@@ -74,21 +94,35 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
   let change: { from: Pose; progress: number } | null = null;
   let lean = 0;
   let lastSpeed: number | null = null;
+  let outsideChoice = DEFAULT_CHOICE;
+  /** 지금 칠해 둔 시간대와 날씨 */
+  let painted = "";
 
   const raycaster = new THREE.Raycaster();
   const stopControls = watchControls(canvas, {
     drag: (dx, dy) => (orbits[view] = drag(view, orbits[view], dx, dy)),
     zoom: (factor) => (orbits[view] = zoom(view, orbits[view], factor)),
     tap(clientX, clientY) {
+      if (view === "window") return;
       const { left, top, width, height } = canvas.getBoundingClientRect();
       raycaster.setFromCamera(new THREE.Vector2(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2), camera);
-      const floor = spotAt(raycaster.ray, 0);
-      const seat = spotAt(raycaster.ray, SEAT_HEIGHT);
+      const floor = raycaster.ray.intersectPlane(FLOOR, new THREE.Vector3());
+      const seat = seatSpot(raycaster.ray.origin, raycaster.ray.direction);
       if (floor && seat) cabin.tap({ seat, floor });
     },
-    steer: (next) => (direction = next),
-    toggleSeat: cabin.toggleSeat,
+    steer(next) {
+      // 창밖을 보는 동안에는 걷지 않고 창문을 옮긴다. 내 모습은 그대로 있는다
+      if (view === "window" && next?.x && !direction?.x) moveWindow(next.x > 0 ? 1 : -1);
+      direction = next;
+    },
+    toggleSeat() {
+      if (view !== "window") cabin.toggleSeat();
+    },
   });
+
+  function moveWindow(step: 1 | -1) {
+    windowIndex = (windowIndex + step + windows.length) % windows.length;
+  }
 
   const resize = () => {
     const { clientWidth, clientHeight } = canvas;
@@ -102,7 +136,7 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
 
   /** 방향키는 화면을 기준으로 움직인다. 등 뒤 시점은 걷는 쪽으로 천천히 따라 돈다 */
   function steer(dt: number) {
-    if (!direction) return cabin.steer(null);
+    if (!direction || view === "window") return cabin.steer(null);
     const yaw = view === "cutaway" ? orbits.cutaway.yaw * 0.35 : orbits.follow.yaw;
     const { x, z } = direction;
     cabin.steer({ x: x * Math.cos(yaw) + z * Math.sin(yaw), z: z * Math.cos(yaw) - x * Math.sin(yaw) });
@@ -118,17 +152,25 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
       drawn = cabin.figures;
       passengers.setFigures(drawn);
     }
-    passengers.pose(time);
+    // 창문 앞으로 다가간 뒤에는 창을 가리는 승객을 그리지 않는다
+    const atWindow = view === "window" && (change === null || change.progress > 0.45);
+    passengers.pose(time, atWindow ? (figure) => blocksWindow(figure, windowX) : undefined);
     const [me] = drawn;
     myMark.position.set(me.x, 0.012, me.z);
-    myMark.visible = me.seated < 0.5;
+    myMark.visible = me.seated < 0.5 && view !== "window";
     goalMark.visible = cabin.goal !== null;
     if (cabin.goal) goalMark.position.set(cabin.goal.x, 0.012, cabin.goal.z);
   }
 
+  function poseFor(mode: ViewMode, x: number, subject: Figure): Pose {
+    if (mode === "window") return windowPose(orbits.window, windowX, camera.aspect);
+    return mode === "cutaway" ? cutawayPose(orbits.cutaway, x, camera.aspect) : followPose(orbits.follow, subject, camera.aspect);
+  }
+
   function moveCamera(subject: Figure, dt: number) {
     focusX = focusX === null ? subject.x : mix(focusX, subject.x, ease(5, dt));
-    pose = view === "cutaway" ? cutawayPose(orbits.cutaway, focusX, camera.aspect) : followPose(orbits.follow, subject, camera.aspect);
+    windowX = reducedMotion.matches ? windows[windowIndex] : mix(windowX, windows[windowIndex], ease(5, dt));
+    pose = poseFor(view, focusX, subject);
     if (change) {
       const { from } = change;
       change.progress = Math.min(1, change.progress + dt / VIEW_CHANGE_SECONDS);
@@ -146,14 +188,42 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     light.follow(pose.target.x);
   }
 
-  function moveTrain(train: TrainState, time: number, dt: number) {
-    body.openDoors(train.doors);
-    body.setGuide(guideText(train, line.stations));
+  function moveTrain({ speed, doors }: RideState, time: number, dt: number) {
+    body.openDoors(doors);
     const still = reducedMotion.matches;
-    const acceleration = still || lastSpeed === null ? 0 : THREE.MathUtils.clamp((train.speed - lastSpeed) / Math.max(dt, 0.004), -3, 3);
-    lastSpeed = train.speed;
+    const acceleration = still || lastSpeed === null ? 0 : THREE.MathUtils.clamp((speed - lastSpeed) / Math.max(dt, 0.004), -3, 3);
+    lastSpeed = speed;
     lean = mix(lean, -acceleration * 0.09, ease(3, dt));
-    body.swingStraps(time, lean, still ? 0 : train.speed / MAX_SPEED);
+    body.swingStraps(time, lean, still ? 0 : speed / MAX_SPEED);
+    if (!still) windowFilm.update(speed, dt);
+  }
+
+  let dark = false;
+  /** 시간대나 날씨가 바뀌었으면 색을 다시 칠한다 */
+  function paint(phase: Phase) {
+    const { weather } = outsideChoice;
+    if (painted === phase + weather) return;
+    painted = phase + weather;
+    dark = isDark(phase);
+    const palette = paletteFor(phase, weather);
+    outside.setPalette(phase, palette);
+    light.setPalette(palette);
+    body.setGlass(palette.glass);
+    windowFilm.set(palette.falling);
+    fog.color.set(palette.sky.low);
+    fog.near = palette.fog.near;
+    fog.far = palette.fog.far;
+  }
+
+  function moveOutside(state: RideState, nextStation: number, time: number, dt: number) {
+    const still = reducedMotion.matches;
+    const flash = outside.update(state, nextStation, dark ? outsideChoice.event : "none", {
+      camera, view, time: still ? 0 : time, dt, still,
+      pixelRatio: renderer.getPixelRatio(),
+      pixelsPerUnit: canvas.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)),
+    });
+    light.setFlash(flash && flash.color);
+    light.setSunlight(outside.sunlight(state), dt);
   }
 
   let last = performance.now();
@@ -162,9 +232,17 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
   renderer.setAnimationLoop((now: number) => {
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
     last = now;
-    moveTrain(trainClock.at(clock.now()), now / 1000, dt);
+    const epoch = clock.now();
+    const train = trainClock.at(epoch);
+    paint(outsideChoice.timeOfDay === "auto" ? phaseAt(epoch) : outsideChoice.timeOfDay);
+    const state = ride.at(train, dt, reducedMotion.matches);
+    // 한강 풍경을 골라도 역 안내는 실제 열차를 따른다(PRD FR-0205)
+    body.setGuide(stationSign(train, line.stations), epoch / 1000);
+    moveTrain(state, now / 1000, dt);
+    onRide?.(state.speed / MAX_SPEED, state.river !== null || railway.isRiver(state.track), dt);
     movePassengers(now / 1000, dt);
     moveCamera(cabin.figures[0], dt);
+    moveOutside(state, train.nextStation, now / 1000, dt);
     renderer.render(scene, camera);
 
     frames++;
@@ -176,11 +254,15 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     }
   });
 
-  body.repaintSigns();
+  const repaintSigns = () => {
+    body.repaintSigns();
+    outside.repaintSigns();
+  };
+  repaintSigns();
   let disposed = false;
-  document.fonts.load(`800 40px ${SIGN_FONT}`, "이번 다음 역은 내릴 때는").then(
+  document.fonts.load(`800 40px ${SIGN_FONT}`, `이번 다음 역은 내릴 때는 ${line.stations.join("")}`).then(
     () => {
-      if (!disposed) body.repaintSigns();
+      if (!disposed) repaintSigns();
     },
     () => {},
   );
@@ -189,6 +271,13 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     setView(next) {
       if (next === view) return;
       view = next;
+      if (next === "window") {
+        const { x } = cabin.figures[0];
+        windows = windowsNear(x);
+        windowIndex = windows.reduce((best, at, i) => (Math.abs(at - x) < Math.abs(windows[best] - x) ? i : best), 0);
+        windowX = windows[windowIndex];
+        orbits.window = createOrbit("window");
+      }
       if (next === "follow") {
         // 앉아 있으면 등 뒤가 벽이라 비스듬한 앞에서 본다
         const { facing, seated } = cabin.figures[0];
@@ -196,16 +285,23 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
       }
       if (pose && !reducedMotion.matches) change = { from: pose, progress: 0 };
     },
+    moveWindow,
     setQuality(quality) {
       renderer.setPixelRatio(Math.min(devicePixelRatio, quality === "high" ? 2 : 1.25));
       light.castShadow(quality === "high");
+      outside.setHighQuality(quality === "high");
       resize();
+    },
+    setOutside(next) {
+      if (next.scenery !== outsideChoice.scenery) ride.setScenery(next.scenery);
+      outsideChoice = next;
     },
     dispose() {
       disposed = true;
       renderer.setAnimationLoop(null);
       resizeObserver.disconnect();
       stopControls();
+      outside.dispose();
       disposeScene(scene);
       renderer.dispose();
     },
@@ -219,58 +315,16 @@ function createRenderer(canvas: HTMLCanvasElement) {
   return renderer;
 }
 
-function createLight() {
-  const group = new THREE.Group();
-  const sun = new THREE.DirectionalLight("#fff3dc", 2.1);
-  const width = 28;
-  sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -width / 2, right: width / 2, top: 6, bottom: -6, near: 1, far: 30 });
-  sun.shadow.mapSize.set(2048, 1024);
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.02;
-  group.add(new THREE.HemisphereLight("#ffffff", "#e4dfd6", 2.7), sun, sun.target);
-  return {
-    group,
-    /** 그림자는 보고 있는 곳 둘레에만 만든다. 그림자 한 점 크기로 끊어 옮겨 떨리지 않게 한다 */
-    follow(x: number) {
-      const texel = width / sun.shadow.mapSize.width;
-      const snapped = Math.round(x / texel) * texel;
-      sun.position.set(snapped - 5, 9.4, -10.5);
-      sun.target.position.set(snapped, 0, 0);
-    },
-    castShadow(on: boolean) {
-      sun.castShadow = on;
-    },
-  };
-}
-
 /** 바닥에 그리는 고리. 내 자리와 걸어가는 곳을 알린다 */
 function createMark(inner: number, outer: number, color: string) {
   const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false });
   return new THREE.Mesh(new THREE.RingGeometry(inner, outer, 32).rotateX(-Math.PI / 2), material);
 }
 
-/** 그 높이의 평면에서 화면의 점이 가리키는 자리 */
-function spotAt(ray: THREE.Ray, height: number): Spot | null {
-  return ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -height), new THREE.Vector3());
-}
-
-/** 창밖은 T-018 에서 만든다. 그때까지 객차가 떠 보이지 않게 바닥만 둔다 */
-function createGround() {
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#a3b09c" }));
-  ground.position.y = -1.56;
-  return ground;
-}
-
-function guideText({ phase, nextStation, secondsToArrival }: TrainState, stations: readonly string[]) {
-  const near = phase === "brake" || phase === "dwell" || secondsToArrival < 12;
-  return `${near ? "이번" : "다음"} 역은 ${stations[nextStation]}`;
-}
-
 function disposeScene(scene: THREE.Scene) {
   scene.traverse((object) => {
     if (object instanceof THREE.InstancedMesh || object instanceof THREE.DirectionalLight) object.dispose();
-    if (!(object instanceof THREE.Mesh)) return;
+    if (!(object instanceof THREE.Mesh || object instanceof THREE.Points)) return;
     object.geometry.dispose();
     for (const material of [object.material, object.userData.material].flat()) {
       material?.map?.dispose();

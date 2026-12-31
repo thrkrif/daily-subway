@@ -1,6 +1,6 @@
 import type { Figure } from "./figure";
 import type { Spot } from "./floor";
-import { HALF_LENGTH, seatAt, seats, toWorldX, toWorldZ } from "./layout";
+import { carNumberAt, HALF_LENGTH, seatAt, seats, toWorldX, toWorldZ } from "./layout";
 import { lookOf, MY_LOOK } from "./look";
 import { placeNpcs, type Npc } from "./npc";
 import { createWalker, type Walker } from "./walker";
@@ -28,17 +28,20 @@ export type Cabin = {
 export type CabinOptions = {
   npcCount: number;
   onSeatChange?: (seat: number | null) => void;
+  /** 다른 칸으로 건너갔을 때. 연결 통로에 있는 동안은 부르지 않는다 */
+  onCarChange?: (carNumber: number) => void;
   random?: () => number;
 };
 
 type NpcWalker = { walker: Walker; roams: boolean; wait: number };
 
-export function createCabin({ npcCount, onSeatChange, random = Math.random }: CabinOptions): Cabin {
+export function createCabin({ npcCount, onSeatChange, onCarChange, random = Math.random }: CabinOptions): Cabin {
   // 시안에서 처음 서는 자리
   const me = createWalker({ id: "me", look: MY_LOOK, x: toWorldX(13), z: toWorldZ(9), facing: 0.5, seat: null });
   let npcs: NpcWalker[] = [];
   let figures: readonly [Figure, ...Figure[]] = [me.figure];
   let reportedSeat: number | null = null;
+  let reportedCar = carNumberAt(me.figure.x);
 
   const board = (npc: Npc, i: number): NpcWalker => ({
     walker: createWalker({ ...npc, look: lookOf(npc.id), speed: NPC_SPEED }),
@@ -110,6 +113,11 @@ export function createCabin({ npcCount, onSeatChange, random = Math.random }: Ca
       if (me.seat !== reportedSeat) {
         reportedSeat = me.seat;
         onSeatChange?.(reportedSeat);
+      }
+      const car = carNumberAt(me.figure.x);
+      if (car !== null && car !== reportedCar) {
+        reportedCar = car;
+        onCarChange?.(car);
       }
     },
   };

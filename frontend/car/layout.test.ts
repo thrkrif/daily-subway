@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { BENCHES, CAR_TILES, HALF_LENGTH, HALF_WIDTH, roomAt, seats, toTileX, toTileY, toWorldX, toWorldZ } from "./layout";
+import { BENCHES, CAR_TILES, HALF_LENGTH, HALF_WIDTH, carNumberAt, roomAt, seatAt, seatSpot, seats, toTileX, toTileY, toWorldX, toWorldZ } from "./layout";
 
 test("칸 좌표와 3D 좌표를 오가도 같은 자리다", () => {
   expect(toTileX(toWorldX(13))).toBeCloseTo(13);
@@ -29,6 +29,29 @@ describe("자리", () => {
       expect(Math.abs(seat.z)).toBeLessThan(HALF_WIDTH);
     }
   });
+});
+
+describe("누른 곳의 자리", () => {
+  const seat = seats.findIndex((one) => one.side === -1);
+  const { x } = seats[seat];
+  /** 비스듬히 위에서 안쪽 벽의 그 높이를 누른다 */
+  const press = (height: number) => {
+    const spot = seatSpot({ x, y: height + 3, z: 4 }, { x: 0, y: -3, z: -HALF_WIDTH - 4 });
+    return spot && seatAt(spot.x, spot.z);
+  };
+
+  test("방석과 등받이 모두 그 자리다", () => {
+    expect(seatSpot({ x, y: 3, z: 0 }, { x: 0, y: -1, z: 0 })).toEqual({ x, z: 0 });
+    expect(press(0.6)).toBe(seat);
+  });
+
+  test("등받이보다 높은 창문은 자리가 아니다", () => {
+    expect(press(1.2)).toBeNull();
+  });
+});
+
+test("몇 호차인지 알고, 연결 통로는 어느 칸도 아니다", () => {
+  expect([-8, 0, 8].map(carNumberAt)).toEqual([1, null, 2]);
 });
 
 test("서 있는 곳이 어느 칸인지, 연결 통로인지 안다", () => {

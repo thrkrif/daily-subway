@@ -16,6 +16,8 @@ export type TrainState = {
   nextStation: number;
   /** 도착까지 남은 초. 서 있으면 0 */
   secondsToArrival: number;
+  /** 떠나기까지 남은 초. 서 있지 않으면 0 */
+  secondsToDeparture: number;
   speed: number;
   /** 첫 역에서 잰 선로 위 위치. 0 이상 `loopLength` 미만 */
   track: number;
@@ -26,6 +28,8 @@ export type TrainState = {
 export type TrainClock = {
   loopSeconds: number;
   loopLength: number;
+  /** 역마다 첫 역에서 잰 선로 위 위치 */
+  stationTracks: readonly number[];
   at(epochMillis: number): TrainState;
 };
 
@@ -82,13 +86,14 @@ export function createTrainClock(line: Pick<LoopLine, "stations" | "run">): Trai
       phase,
       nextStation: segment.nextStation,
       secondsToArrival: Math.max(0, segment.runSeconds - t),
+      secondsToDeparture: phase === "dwell" ? segment.runSeconds + DWELL_SECONDS - t : 0,
       speed,
       track: (segment.startTrack + moved) % loopLength,
       doors: phase === "dwell" ? doorsAt(t - segment.runSeconds) : 0,
     };
   }
 
-  return { loopSeconds, loopLength, at };
+  return { loopSeconds, loopLength, stationTracks: segments.map((segment) => segment.startTrack), at };
 }
 
 /** 서고 1초 뒤부터 1초 동안 열리고, 떠나기 1.2초 전에 다 닫힌다. */
