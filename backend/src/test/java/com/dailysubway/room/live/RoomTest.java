@@ -107,6 +107,19 @@ class RoomTest {
     }
 
     @Test
+    @DisplayName("처음 타면 앞 칸 통로의 조금씩 다른 자리에 선다")
+    void startSpot() {
+        Passenger first = join(a).passengers().getFirst();
+        Passenger second = join(b).passengers().getLast();
+
+        assertThat(List.of(first, second)).allSatisfy(passenger -> {
+            assertThat(passenger.x()).isBetween(9.0, 17.0);
+            assertThat(passenger.y()).isBetween(8.2, 9.8);
+        });
+        assertThat(first.x()).isNotEqualTo(second.x());
+    }
+
+    @Test
     @DisplayName("일어나거나 내리면 그 자리에 다른 승객이 앉을 수 있다")
     void seatFreed() {
         join(a);

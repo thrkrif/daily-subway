@@ -1,5 +1,6 @@
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import styles from "./ride.module.css";
+import type { Person } from "./useRoom";
 
 export type PanelTab = "people" | "chat";
 
@@ -7,14 +8,17 @@ type Props = {
   tab: PanelTab;
   onTabChange(tab: PanelTab): void;
   carNumber: number;
+  /** 서버가 붙인 내 이름. 아직 연결하지 못했으면 null */
+  myName: string | null;
+  people: readonly Person[];
   onInvite(): void;
 };
 
 /** 참여자와 채팅 */
-export function Panel({ tab, onTabChange, carNumber, onInvite }: Props) {
+export function Panel({ tab, onTabChange, carNumber, myName, people, onInvite }: Props) {
   const tabList = useRef<HTMLDivElement>(null);
   const tabs: { id: PanelTab; label: ReactNode }[] = [
-    { id: "people", label: <>참여자 <span className={styles.count}>1</span></> },
+    { id: "people", label: <>참여자 <span className={styles.count}>{people.length + 1}</span></> },
     { id: "chat", label: "채팅" },
   ];
 
@@ -47,23 +51,28 @@ export function Panel({ tab, onTabChange, carNumber, onInvite }: Props) {
         ))}
       </div>
       <section className={styles.pane} role="tabpanel" id="pane" aria-labelledby={`tab-${tab}`}>
-        {tab === "people" ? <People carNumber={carNumber} onInvite={onInvite} /> : <Chat />}
+        {tab === "people" ? <People {...{ carNumber, myName, people, onInvite }} /> : <Chat />}
       </section>
     </aside>
   );
 }
 
-function People({ carNumber, onInvite }: Pick<Props, "carNumber" | "onInvite">) {
+function People({ carNumber, myName, people, onInvite }: Pick<Props, "carNumber" | "myName" | "people" | "onInvite">) {
   return (
     <>
       <ul className={styles.people}>
-        <li><span className={styles.name}>나</span><span className={styles.where}>{carNumber}호차</span></li>
+        <li><span className={styles.name}>{myName ? `${myName} (나)` : "나"}</span><span className={styles.where}>{carNumber}호차</span></li>
+        {people.map(({ id, name, carNumber: car }) => (
+          <li key={id}><span className={styles.name}>{name}</span><span className={styles.where}>{car}호차</span></li>
+        ))}
       </ul>
-      <div className={styles.empty}>
-        <h2>아직 혼자 있어요</h2>
-        <p>초대 링크를 보내면 동료가 같은 지하철에 타요. 객차 속 다른 승객은 배경이에요.</p>
-        <button type="button" className={`${styles.button} ${styles.ink}`} onClick={onInvite}>초대 링크 복사</button>
-      </div>
+      {people.length === 0 && (
+        <div className={styles.empty}>
+          <h2>아직 혼자 있어요</h2>
+          <p>초대 링크를 보내면 동료가 같은 지하철에 타요. 객차 속 다른 승객은 배경이에요.</p>
+          <button type="button" className={`${styles.button} ${styles.ink}`} onClick={onInvite}>초대 링크 복사</button>
+        </div>
+      )}
     </>
   );
 }

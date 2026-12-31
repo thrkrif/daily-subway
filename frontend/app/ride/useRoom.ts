@@ -1,0 +1,107 @@
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import type { Cabin } from "@/car/cabin";
+import { carNumberAt, toWorldX } from "@/car/layout";
+import type { ServerClock } from "@/car/serverClock";
+import { connectRoom, type LiveConnection, type LiveStatus } from "@/live/connection";
+import { toRider, type Move, type Passenger, type ServerMessage } from "@/live/messages";
+import { createReporter } from "@/live/reporter";
+
+/** 내 움직임을 살피는 주기. 서버는 1초에 20개까지 받는다(API 5장) */
+const REPORT_MS = 100;
+
+/** 나를 뺀 승객 */
+export type Person = { id: string; name: string; carNumber: number };
+
+type Options = {
+  room: string;
+  /** 속도를 재는 화면에서는 혼자 탄다 */
+  alone: boolean;
+  cabin: RefObject<Cabin | null>;
+  clock: ServerClock;
+};
+
+/** 방에 타서 다른 승객을 객차에 태우고, 내 움직임을 알린다 */
+export function useRoom({ room, alone, cabin, clock }: Options) {
+  const live = useRef<LiveConnection>(null);
+  const [status, setStatus] = useState<LiveStatus | "connecting">("connecting");
+  const [myName, setMyName] = useState<string | null>(null);
+  const [people, setPeople] = useState<readonly Person[]>([]);
+
+  useEffect(() => {
+    if (alone) return;
+    let myId: string | null = null;
+    const reporter = createReporter((message) => live.current?.send(message));
+    const others = <T extends { passengerId: string }>(list: T[]) => list.filter(({ passengerId }) => passengerId !== myId);
+
+    function board(message: ServerMessage & { type: "welcome" }) {
+      const car = cabin.current;
+      const me = message.passengers.find(({ passengerId }) => passengerId === message.passengerId);
+      if (!car || !me) return;
+      clock.sync(message.serverTime);
+      if (myId === null) {
+        // 처음 탔거나 새로 고쳤다. 서버가 아는 자리에서 시작한다
+        const known = toRider(me);
+        car.enter(known);
+        reporter.reset(known);
+      } else {
+        // 끊긴 동안에도 걸을 수 있었으므로 내 화면의 자리를 다시 알린다
+        const { x, z, facing } = car.figures[0];
+        if (myId !== me.passengerId) car.enter({ id: me.passengerId, x, z, facing, seat: car.seat });
+        reporter.reset();
+      }
+      myId = me.passengerId;
+      const rest = others(message.passengers);
+      car.setRiders(rest.map(toRider));
+      setMyName(me.name);
+      setPeople(rest.map(toPerson));
+    }
+
+    function receive(message: ServerMessage) {
+      const car = cabin.current;
+      if (!car) return;
+      switch (message.type) {
+        case "welcome":
+          return board(message);
+        case "joined":
+          car.placeRider(toRider(message.passenger));
+          return setPeople((now) => [...now.filter(({ id }) => id !== message.passenger.passengerId), toPerson(message.passenger)]);
+        case "left":
+          car.removeRider(message.passengerId);
+          return setPeople((now) => now.filter(({ id }) => id !== message.passengerId));
+        case "moves": {
+          const moves = others(message.items);
+          moves.forEach((move) => car.placeRider(toRider(move)));
+          return setPeople((now) => moveCars(now, moves));
+        }
+        case "seatTaken":
+          return car.refuseSeat(message.seat);
+      }
+    }
+
+    const connection = connectRoom({ room, onMessage: receive, onStatus: setStatus });
+    live.current = connection;
+    const timer = setInterval(() => {
+      const car = cabin.current;
+      if (car && myId !== null) reporter.report({ ...car.figures[0], seat: car.seat });
+    }, REPORT_MS);
+    return () => {
+      clearInterval(timer);
+      connection.leave();
+      live.current = null;
+    };
+  }, [room, alone, cabin, clock]);
+
+  const leave = useCallback(() => live.current?.leave(), []);
+  return { status, myName, people, leave };
+}
+
+/** 연결 통로에 있으면 몇 호차인지 정하지 않는다 */
+const carOf = ({ x }: Pick<Move, "x">) => carNumberAt(toWorldX(x));
+const toPerson = (passenger: Passenger): Person => ({ id: passenger.passengerId, name: passenger.name, carNumber: carOf(passenger) ?? 1 });
+
+/** 칸을 옮긴 사람이 없으면 받은 배열을 그대로 돌려줘 화면을 다시 그리지 않는다 */
+function moveCars(people: readonly Person[], moves: readonly Move[]): readonly Person[] {
+  const cars = new Map(moves.map((move) => [move.passengerId, carOf(move)]));
+  const changed = (person: Person) => (cars.get(person.id) ?? person.carNumber) !== person.carNumber;
+  return people.some(changed) ? people.map((person) => (changed(person) ? { ...person, carNumber: cars.get(person.id)! } : person)) : people;
+}

@@ -12,14 +12,17 @@ import { Choice } from "./Choice";
 import { Dock } from "./Dock";
 import { MenuButton } from "./MenuButton";
 import { Minimap } from "./Minimap";
+import { NameTags } from "./NameTags";
 import { OutsideChoices } from "./OutsideChoices";
 import { Panel, type PanelTab } from "./Panel";
 import styles from "./ride.module.css";
+import { RideEnded } from "./RideEnded";
 import { RideHeader } from "./RideHeader";
 import { loadNpcCount, loadQuality, loadScenery, loadWeather, NPC_COUNTS, saveNpcCount, saveQuality, saveScenery, saveWeather } from "./settings";
 import { SoundMenu } from "./SoundMenu";
 import { StationGuide } from "./StationGuide";
 import { useNotice } from "./useNotice";
+import { useRoom } from "./useRoom";
 import { useSound } from "./useSound";
 
 const QUALITIES: { value: Quality; label: string }[] = [
@@ -88,6 +91,7 @@ function Ride() {
     const newCabin = createCabin({
       npcCount: 0,
       onSeatChange: (seat) => setSitting(seat !== null),
+      onSeatTaken: () => showToast("다른 승객이 먼저 앉았어요"),
       onCarChange: (number) => {
         setCarNumber(number);
         showCarNotice(`${number}호차`);
@@ -100,12 +104,19 @@ function Ride() {
     cabin.current = newCabin;
     engine.current = newEngine;
     return () => newEngine.dispose();
-  }, [clock, crowd, showCarNotice, sound]);
+  }, [clock, crowd, showCarNotice, showToast, sound]);
+
+  // 객차를 만든 뒤에 타야 하므로 위의 효과보다 아래에 둔다
+  const { status, myName, people, leave } = useRoom({ room: ROOM, alone: crowd !== null, cabin, clock });
 
   useEffect(() => cabin.current?.setNpcCount(crowd ?? npcCount), [crowd, npcCount]);
   useEffect(() => engine.current?.setView(atWindow ? "window" : view), [view, atWindow]);
   useEffect(() => engine.current?.setQuality(quality), [quality]);
   useEffect(() => engine.current?.setOutside(outside), [outside]);
+
+  useEffect(() => {
+    if (status === "signedOut" || status === "refused") router.push("/");
+  }, [status, router]);
 
   useEffect(() => {
     if (!leaving) return;
@@ -137,6 +148,7 @@ function Ride() {
     // 새 탭으로 여는 것은 내리는 것이 아니다
     if (e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
+    leave();
     setLeaving(true);
   }
 
@@ -217,8 +229,10 @@ function Ride() {
         <p id="hint" className={styles.hint}>{atWindow ? "좌우 방향키로 창문을 옮기고, Esc로 돌아가요." : "방향키로 걷고, Space로 앉아요."}</p>
         <p role="status" className="visually-hidden">{atWindow ? "창밖을 보고 있어요." : ""}</p>
         <p role="status" className="visually-hidden">{sitting === null ? "" : sitting ? "자리에 앉았어요." : "자리에서 일어났어요."}</p>
+        <NameTags engine={engine} people={people} />
         <StationGuide clock={clock} />
         <div className={styles.notices}>
+          <p role="status" className={styles.offline}>{status === "reconnecting" && !leaving ? "연결이 끊겨 다시 연결하고 있어요" : ""}</p>
           <p role="status" className={styles.carNotice} data-on={carNotice.on || undefined}>{carNotice.text}</p>
           <p className={styles.greeting} data-on={greeting.on || undefined}>{greeting.text}</p>
         </div>
@@ -247,8 +261,9 @@ function Ride() {
         </Dock>
       </main>
 
-      {panelOpen && <Panel tab={tab} onTabChange={setTab} carNumber={carNumber} onInvite={copyInvite} />}
+      {panelOpen && <Panel tab={tab} onTabChange={setTab} carNumber={carNumber} myName={myName} people={people} onInvite={copyInvite} />}
       <p role="status" className={styles.toast} data-on={toast.on || undefined}>{toast.text}</p>
+      {(status === "takenOver" || status === "full") && <RideEnded reason={status} onHome={() => router.push("/")} />}
       {leaving && <div role="alert" className={styles.farewell}><p>근심, 걱정은<br />지하철에 두고 내리세요</p></div>}
     </div>
   );

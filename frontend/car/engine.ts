@@ -32,6 +32,8 @@ export type CarEngine = {
   moveWindow(step: 1 | -1): void;
   setQuality(quality: Quality): void;
   setOutside(choice: OutsideChoice): void;
+  /** 그 승객의 머리 위가 화면의 어디인지(픽셀). 화면 밖이거나 창밖을 보는 중이면 null */
+  above(id: string): { x: number; y: number; distance: number } | null;
   dispose(): void;
 };
 
@@ -55,6 +57,8 @@ export function canDraw3d(): boolean {
 }
 
 const VIEW_CHANGE_SECONDS = 0.8;
+/** 머리 위의 높이. 이름표가 여기에 달린다 */
+const HEAD_TOP = 1.5;
 const FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0));
 
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
@@ -295,6 +299,15 @@ export function createCarEngine({ canvas, line, cabin, clock, onMeasure, onRide 
     setOutside(next) {
       if (next.scenery !== outsideChoice.scenery) ride.setScenery(next.scenery);
       outsideChoice = next;
+    },
+    above(id) {
+      const figure = view === "window" ? undefined : cabin.figures.find((one) => one.id === id);
+      if (!figure) return null;
+      const point = new THREE.Vector3(figure.x, HEAD_TOP, figure.z);
+      const distance = point.distanceTo(camera.position);
+      const { x, y, z } = point.project(camera);
+      if (z > 1 || Math.abs(x) > 1 || Math.abs(y) > 1) return null;
+      return { x: ((x + 1) / 2) * canvas.clientWidth, y: ((1 - y) / 2) * canvas.clientHeight, distance };
     },
     dispose() {
       disposed = true;
