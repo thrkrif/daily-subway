@@ -19,6 +19,7 @@ export type ServerMessage =
   | { type: "joined"; passenger: Passenger }
   | { type: "left"; passengerId: string }
   | { type: "moves"; items: Move[] }
+  | { type: "renamed"; passengerId: string; publicId: string; name: string }
   | { type: "seatTaken"; seat: number }
   | { type: "pong" };
 

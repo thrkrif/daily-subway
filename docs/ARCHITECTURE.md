@@ -76,6 +76,7 @@ Caddy ── /                      → Next.js 가 내보낸 정적 파일
 | 화면(App Router, `frontend/app/`) | SCR-01 ~ SCR-03, 패널, 메뉴, 로그인 안내 | React 컴포넌트 |
 | 객차 엔진(`frontend/car/`) | 3D 그리기(Three.js), 걷기·앉기, 시점, 창밖과 날씨, 열차 시계 | React 와 Next.js 를 import 하지 않는 TypeScript 모듈. Three.js 는 여기서만 import 한다 |
 | 실시간 연결(`frontend/live/`) | WebSocket 연결과 다시 연결, 메시지 변환 | 화면과 엔진은 이 모듈을 거쳐서만 서버 메시지를 받는다 |
+| 서버 요청(`frontend/api/`) | 내 정보, 로그아웃 등 HTTP 요청, CSRF 토큰, 오류 코드 | 화면은 `fetch` 를 직접 부르지 않는다 |
 | 노선 데이터(`frontend/lines/`) | 역, 소요시간, 갈아타는 노선 | 시안 `lines.js` 의 값을 그대로 옮긴다 |
 
 ## 4. 주요 설계

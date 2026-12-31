@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import styles from "./ride.module.css";
+import { Dialog } from "@/app/_ui/Dialog";
+import ui from "@/app/_ui/ui.module.css";
 
 const REASONS = {
   takenOver: { title: "다른 곳에서 타고 있어요", text: "같은 지하철을 다른 탭이나 기기에서 열어, 여기서는 내렸어요.", again: "여기서 다시 타기" },
@@ -9,19 +9,14 @@ export type EndReason = keyof typeof REASONS;
 
 /** 연결이 끝나 더 탈 수 없을 때 객차를 덮는 안내 */
 export function RideEnded({ reason, onHome }: { reason: EndReason; onHome(): void }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const { title, text, again } = REASONS[reason];
-
-  useEffect(() => dialog.current?.showModal(), []);
-
   return (
-    <dialog ref={dialog} className={styles.ended} aria-labelledby="ended" onCancel={(e) => { e.preventDefault(); onHome(); }}>
-      <h2 id="ended">{title}</h2>
+    <Dialog title={title} onClose={onHome}>
       <p>{text}</p>
-      <div>
-        <button type="button" className={`${styles.button} ${styles.ink}`} onClick={() => location.reload()}>{again}</button>
-        <button type="button" className={styles.button} onClick={onHome}>첫 화면으로</button>
+      <div className={ui.actions}>
+        <button type="button" className={`${ui.button} ${ui.ink}`} onClick={() => location.reload()}>{again}</button>
+        <button type="button" className={ui.button} onClick={onHome}>첫 화면으로</button>
       </div>
-    </dialog>
+    </Dialog>
   );
 }
