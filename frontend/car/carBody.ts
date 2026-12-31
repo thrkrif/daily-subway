@@ -1,14 +1,10 @@
 import * as THREE from "three";
 import * as shape from "./carGeometry";
 import { BENCHES, CAR_TILES, DOORS, HALF_WIDTH, SIDES, toWorldX, type Side } from "./layout";
+import type { StationSign } from "./guide";
+import { createScreens } from "./screens";
 import { createSign, SIGN_FONT } from "./sign";
 import type { WallKey } from "./view";
-
-const ADS = [
-  { title: "내릴 때는", text: "근심, 걱정을 두고 내려요", background: "#1f7a3f", ink: "#fff" },
-  { title: "오늘의 지하철", text: "초대 링크로 같은 칸에 타요", background: "#f3d36b", ink: "#23200f" },
-  { title: "빈자리가 보이면", text: "앉아서 쉬었다 가요", background: "#2c4f86", ink: "#fff" },
-];
 
 /** 문이 다 열렸을 때 한 짝이 밀려난 거리 */
 export const DOOR_TRAVEL = 0.66;
@@ -17,7 +13,8 @@ export type CarBody = {
   group: THREE.Group;
   /** 0 은 닫힘, 1 은 다 열림 */
   openDoors(amount: number): void;
-  setGuide(text: string): void;
+  /** 문 위의 LED 와 객차 안 화면을 바꾼다. `seconds` 는 화면을 넘기는 기준 시각 */
+  setGuide(sign: StationSign, seconds: number): void;
   /** 유리창이 뿌연 정도 */
   setGlass(opacity: number): void;
   /** `lean` 은 출발과 정차로 쏠린 각도, `wobble` 은 달릴 때의 떨림(0~1) */
@@ -84,29 +81,17 @@ export function createCarBody(lit: THREE.Material, film: THREE.Material): CarBod
     g.textAlign = "center";
     g.fillText(text, 320, 67, 600);
   });
-  const ads = ADS.map(({ title, text, background, ink }) =>
-    createSign(768, 160, (g) => {
-      g.fillStyle = background;
-      g.fillRect(0, 0, 768, 160);
-      g.fillStyle = ink;
-      g.font = `800 52px ${SIGN_FONT}`;
-      g.fillText(title, 34, 54);
-      g.font = `500 38px ${SIGN_FONT}`;
-      g.fillText(text, 34, 112);
-    }),
-  );
+  const screens = createScreens();
+  group.add(...screens.onGangway);
+  for (const { side, meshes } of screens.onSide) wallAt(side).add(...meshes);
   for (const side of SIDES) {
-    const hang = (width: number, height: number, material: THREE.Material, x: number) => {
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), material);
-      mesh.position.set(x, 2.22, side * (HALF_WIDTH - 0.014));
-      if (side > 0) mesh.rotation.y = Math.PI;
-      wallAt(side).add(mesh);
-    };
     for (const car of CAR_TILES) {
-      DOORS.forEach((door) => hang(1.36, 0.272, led.material, toWorldX(car + door + 1)));
-      BENCHES.forEach(({ tile, width, priority }, i) => {
-        if (!priority) hang(2.3, 0.44, ads[(i + (side > 0 ? 1 : 0)) % ads.length].material, toWorldX(car + tile + width / 2));
-      });
+      for (const door of DOORS) {
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.272), led.material);
+        mesh.position.set(toWorldX(car + door + 1), 2.22, side * (HALF_WIDTH - 0.014));
+        if (side > 0) mesh.rotation.y = Math.PI;
+        wallAt(side).add(mesh);
+      }
     }
   }
 
@@ -131,7 +116,9 @@ export function createCarBody(lit: THREE.Material, film: THREE.Material): CarBod
       // 내리는 문은 먼 쪽(왼쪽)이고 가까운 쪽은 열지 않는다
       for (const { leaf, side, direction } of doors) if (side < 0) leaf.position.x = direction * amount * DOOR_TRAVEL;
     },
-    setGuide(text) {
+    setGuide(sign, seconds) {
+      screens.update(sign, seconds);
+      const text = `${sign.label}은 ${sign.station}`;
       if (text === guide) return;
       guide = text;
       led.paint(text);
@@ -165,7 +152,7 @@ export function createCarBody(lit: THREE.Material, film: THREE.Material): CarBod
       }
     },
     repaintSigns() {
-      ads.forEach((ad) => ad.paint());
+      screens.repaint();
       led.paint(guide);
     },
   };
