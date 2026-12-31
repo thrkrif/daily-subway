@@ -24,6 +24,8 @@ export function SettingsMenu({ children }: { children: ReactNode }) {
       className={styles.settings}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return;
+        // 설정만 닫고 창밖 구경은 그대로 둔다
+        e.stopPropagation();
         setOpen(false);
         button.current?.focus();
       }}

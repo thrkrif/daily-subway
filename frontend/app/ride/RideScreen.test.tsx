@@ -4,7 +4,7 @@ import type { EngineOptions } from "@/car/engine";
 import { RideScreen } from "./RideScreen";
 
 const push = vi.hoisted(() => vi.fn());
-const car = vi.hoisted(() => ({ supported: true, options: null as unknown, setView: vi.fn(), setQuality: vi.fn(), setOutside: vi.fn(), dispose: vi.fn() }));
+const car = vi.hoisted(() => ({ supported: true, options: null as unknown, setView: vi.fn(), moveWindow: vi.fn(), setQuality: vi.fn(), setOutside: vi.fn(), dispose: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 vi.mock("@/car/engine", () => ({
   canDraw3d: () => car.supported,
@@ -123,6 +123,45 @@ test("설정에서 고른 배경 승객 수가 바로 바뀌고 기기에 남는
   expect(localStorage.getItem("subway.npcCount")).toBe("20");
   fireEvent.keyDown(screen.getByRole("radio", { name: "20명" }), { key: "Escape" });
   expect(screen.queryByRole("radio", { name: "20명" })).toBeNull();
+});
+
+describe("창밖 구경", () => {
+  const press = (code: string, target: Element = document.body) => fireEvent.keyDown(target, { code, key: code });
+
+  test("창문 앞으로 갔다가 보던 시점으로 돌아온다", () => {
+    openOn(true);
+    click(tool("등 뒤"));
+
+    click(tool("창밖"));
+    expect(car.setView).toHaveBeenLastCalledWith("window");
+    expect(screen.queryByRole("button", { name: "앉기" })).toBeNull();
+    click(tool("옆 창문"));
+    expect(car.moveWindow).toHaveBeenLastCalledWith(1);
+
+    click(tool("그만 보기"));
+    expect(car.setView).toHaveBeenLastCalledWith("follow");
+  });
+
+  test("키보드로 들어가고 나온다", () => {
+    openOn(false);
+
+    press("KeyB");
+    press("KeyV");
+    expect(car.setView).toHaveBeenLastCalledWith("window");
+    press("Escape");
+    expect(car.setView).toHaveBeenLastCalledWith("cutaway");
+  });
+
+  test("설정을 Esc 로 닫아도 창밖 구경은 이어진다", () => {
+    openOn(false);
+    click(tool("창밖"));
+    click(screen.getByRole("button", { name: "설정" }));
+
+    press("Escape", screen.getByRole("radio", { name: "낮" }));
+
+    expect(screen.queryByRole("radio", { name: "낮" })).toBeNull();
+    expect(car.setView).toHaveBeenLastCalledWith("window");
+  });
 });
 
 describe("창밖", () => {

@@ -23,6 +23,9 @@ export function stageFor(view: ViewMode, camera: THREE.PerspectiveCamera): Stage
   const { clamp, lerp, degToRad } = THREE.MathUtils;
   const tall = clamp((1.25 - camera.aspect) / 0.7, 0, 1);
   const halfScreen = 140 * Math.tan(degToRad(camera.fov) / 2) * camera.aspect;
+  if (view === "window") {
+    return { x: camera.position.x + 22, wide: Math.min(62, halfScreen * 0.62), y: 22.5, high: 4, burst: lerp(14.5, 13, tall), figure: lerp(14, 11, tall), figureY: 26 };
+  }
   // 비스듬한 시점은 왼쪽을 보고 있어 그만큼 옮긴다
   const x = camera.position.x - (view === "cutaway" ? 70 : 0);
   return {

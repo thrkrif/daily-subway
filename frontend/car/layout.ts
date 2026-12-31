@@ -84,6 +84,12 @@ export function carNumberAt(x: number): number | null {
   return index < 0 ? null : index + 1;
 }
 
+/** 그 자리에서 구경할 수 있는 큰 창문의 한가운데. 왼쪽부터 셋이고, 연결 통로에서는 가까운 칸의 창문이다 */
+export function windowsNear(x: number): number[] {
+  const car = CAR_TILES[x < 0 ? 0 : 1];
+  return BENCHES.filter(({ priority }) => !priority).map(({ tile, width }) => toWorldX(car + tile + width / 2));
+}
+
 /** 그 자리를 둘러싼 공간. 벽을 넘지 않게 할 때 쓴다 */
 export function roomAt(x: number): Room {
   if (x < GANGWAY.from) return cars[0];
