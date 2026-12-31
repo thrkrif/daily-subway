@@ -7,6 +7,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpResponse;
 import java.net.http.WebSocket;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
@@ -79,7 +80,7 @@ class MemberRideTest {
         browser.login("kakao");
         browser.get("/api/v1/me");
         Ride first = ride();
-        assertThat(first.next("welcome").at("/passengers/0/publicId").isNull()).isTrue();
+        assertThat(first.me().get("publicId").isNull()).isTrue();
 
         rename("졸린 너구리");
         JsonNode renamed = first.next("renamed");
@@ -87,8 +88,37 @@ class MemberRideTest {
         assertThat(renamed.get("publicId").asString()).hasSize(36);
 
         Ride second = ride();
-        assertThat(second.next("welcome").at("/passengers/0/name").asString()).isEqualTo("졸린 너구리");
+        assertThat(second.me().get("name").asString()).isEqualTo("졸린 너구리");
         assertThat(first.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4001);
+    }
+
+    @Test
+    @DisplayName("채팅을 보내면 저장되고 방의 모두가 받는다. 타지 않았으면 보낼 수 없다")
+    void chat() throws Exception {
+        browser.login("kakao");
+        browser.get("/api/v1/me");
+        String path = "/api/v1/rooms/line2/messages";
+        assertThat(browser.post(path, "{\"content\":\"안녕\"}").body()).contains("NAME_REQUIRED");
+        rename("졸린 너구리");
+        assertThat(browser.post(path, "{\"content\":\"안녕\"}").body()).contains("NOT_IN_ROOM");
+        Ride mine = ride();
+        String passengerId = mine.next("welcome").get("passengerId").asString();
+        Ride guest = ride(new Browser(port));
+        guest.next("welcome");
+
+        HttpResponse<String> sent = browser.post(path, "{\"content\":\" <b>안녕</b> \"}");
+
+        assertThat(sent.statusCode()).isEqualTo(201);
+        JsonNode line = JSON.readTree(sent.body());
+        assertThat(line.get("content").asString()).isEqualTo("<b>안녕</b>");
+        JsonNode heard = guest.next("chat");
+        assertThat(heard.get("passengerId").asString()).isEqualTo(passengerId);
+        for (String field : List.of("id", "publicId", "name", "content", "sentAt")) {
+            assertThat(heard.get(field)).isEqualTo(line.get(field));
+        }
+        JsonNode read = JSON.readTree(new Browser(port).get(path).body());
+        assertThat(read.at("/items/0")).isEqualTo(line);
+        guest.socket.sendText("{\"type\":\"leave\"}", true);
     }
 
     @Test
@@ -124,8 +154,11 @@ class MemberRideTest {
 
     private Ride ride(Browser who) throws Exception {
         Ride ride = new Ride();
-        ride.socket = HttpClient.newHttpClient().newWebSocketBuilder()
-                .header("Cookie", "SESSION=" + who.sessionCookie())
+        WebSocket.Builder builder = HttpClient.newHttpClient().newWebSocketBuilder();
+        if (who.sessionCookie() != null) {
+            builder.header("Cookie", "SESSION=" + who.sessionCookie());
+        }
+        ride.socket = builder
                 .buildAsync(URI.create("ws://localhost:" + port + "/ws"), ride)
                 .get(5, TimeUnit.SECONDS);
         ride.socket.sendText("{\"type\":\"join\",\"room\":\"line2\"}", true);
@@ -154,6 +187,15 @@ class MemberRideTest {
         public CompletionStage<?> onClose(WebSocket socket, int status, String reason) {
             closed.complete(status);
             return null;
+        }
+
+        /** 방에 탄 나. 다른 테스트의 승객이 남아 있을 수 있다 */
+        JsonNode me() throws Exception {
+            JsonNode welcome = next("welcome");
+            return welcome.get("passengers").valueStream()
+                    .filter(passenger -> passenger.get("passengerId").equals(welcome.get("passengerId")))
+                    .findFirst()
+                    .orElseThrow();
         }
 
         JsonNode next(String type) throws Exception {

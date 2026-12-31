@@ -48,8 +48,16 @@ final class Browser {
     }
 
     HttpResponse<String> put(String path, String json) {
+        return write("PUT", path, json);
+    }
+
+    HttpResponse<String> post(String path, String json) {
+        return write("POST", path, json);
+    }
+
+    private HttpResponse<String> write(String method, String path, String json) {
         HttpRequest.Builder request = request(path)
-                .PUT(HttpRequest.BodyPublishers.ofString(json))
+                .method(method, HttpRequest.BodyPublishers.ofString(json))
                 .header("Content-Type", "application/json");
         if (cookies.containsKey("XSRF-TOKEN")) {
             request.header("X-XSRF-TOKEN", cookies.get("XSRF-TOKEN").getValue());

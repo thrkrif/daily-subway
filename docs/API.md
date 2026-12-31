@@ -116,7 +116,7 @@ RFC 9457 problem details 에 `code` 를 더한다. 화면은 `code` 로 갈라 �
 ```
 
 - **읽기**: `?before=<id>&size=50`. 최근 것부터 `{ "items": [...], "nextBefore": 975 }` 로 주고, 더 없으면 `nextBefore` 가 `null` 이다. `size` 는 최대 100.
-- **보내기**: `{ "content": "…" }`. 앞뒤 공백을 떼고 1자 이상, PRD P-03 이하여야 한다. 그 방에 타고 있어야 한다. 저장한 뒤 방 전체에 5장 `chat` 으로 보낸다.
+- **보내기**: `{ "content": "…" }`. 앞뒤 공백을 떼고 1자 이상, PRD P-03 이하여야 한다. 그 방에 타고 있어야 한다. 끊긴 지 PRD P-10 안이면 타고 있는 것으로 본다. 거절한 채팅은 빈도(PRD P-07)에 세지 않는다. 저장한 뒤 방 전체에 5장 `chat` 으로 보낸다.
 - 채팅을 WebSocket 이 아니라 REST 로 보내는 이유: 정지, 빈도, 길이처럼 거절하는 경우가 많아 요청마다 답이 있어야 하고, 세션과 CSRF 확인을 다른 요청과 똑같이 받기 때문이다. 다른 승객은 WebSocket 으로 바로 받는다.
 - **차단 목록**: `{ "items": [{ "publicId": "…", "name": "…" }] }`. 숨기는 일은 화면이 한다(ARCHITECTURE 4.3).
 
@@ -161,7 +161,7 @@ API 가 없는 기능: FR-0303(지난 채팅 지우기)은 서버가 정해진 �
 | `moves` | `items` | 그동안 바뀐 위치 모음. 한 건은 `passengerId`, `x`, `y`, `angle`, `seat`. 내 것도 들어 있다. `seat` 이 있으면 `x`, `y` 대신 그 자리에 그린다 |
 | `seatTaken` | `seat` | `sit` 이 거절됨. 다른 사람이 먼저 앉았다 |
 | `renamed` | `passengerId`, `publicId`, `name` | 이름을 바꿨거나, 탄 채로 처음 이름을 정했다. 처음 정하면 비회원 이름과 `null` 이던 `publicId` 가 함께 바뀐다 |
-| `chat` | 4장의 채팅 한 건 + `passengerId` | 새 채팅. `passengerId` 의 캐릭터 위에 말풍선을 띄운다 |
+| `chat` | 4장의 채팅 한 건 + `passengerId` | 새 채팅. 보낸 사람도 받는다. `passengerId` 의 캐릭터 위에 말풍선을 띄운다. 그사이 내렸으면 `null` 이다 |
 | `chatCleared` | - | 하루가 끝나 채팅을 지웠다(PRD P-04). 화면도 비운다 |
 | `pong` | - | `ping` 의 답 |
 

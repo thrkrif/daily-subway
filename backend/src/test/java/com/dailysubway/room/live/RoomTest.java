@@ -2,6 +2,8 @@ package com.dailysubway.room.live;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.dailysubway.room.ChatLine;
+import com.dailysubway.room.live.ServerMessage.Chat;
 import com.dailysubway.room.live.ServerMessage.Joined;
 import com.dailysubway.room.live.ServerMessage.Left;
 import com.dailysubway.room.live.ServerMessage.Moves;
@@ -11,6 +13,7 @@ import com.dailysubway.room.live.ServerMessage.Welcome;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import java.util.Random;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -281,6 +284,27 @@ class RoomTest {
         room.rename(1L, "public-1", "깬 너구리");
         room.join(a, before.resumeKey(), who, now);
         assertThat(a.welcome().passengers().getFirst().name()).isEqualTo("깬 너구리");
+    }
+
+    @Test
+    @DisplayName("채팅은 보낸 사람까지 모두가 받고, 끊긴 동안에도 타고 있는 것으로 본다")
+    void say() {
+        room.join(a, null, new Boarding(1L, "public-1", "졸린 너구리"), now);
+        String speaker = a.welcome().passengerId();
+        join(b);
+        a.received();
+        assertThat(room.isAboard(1L)).isTrue();
+        assertThat(room.isAboard(2L)).isFalse();
+
+        ChatLine line = new ChatLine(7, UUID.randomUUID(), "졸린 너구리", "안녕", now);
+        room.say(1L, line);
+        assertThat(a.received()).containsExactly(Chat.of(line, speaker));
+        assertThat(b.received()).containsExactly(Chat.of(line, speaker));
+
+        room.disconnect(a, now);
+        assertThat(room.isAboard(1L)).isTrue();
+        pass(Duration.ofSeconds(10));
+        assertThat(room.isAboard(1L)).isFalse();
     }
 
     @Test

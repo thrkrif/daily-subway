@@ -1,20 +1,15 @@
 package com.dailysubway.room.live;
 
-import com.dailysubway.member.MemberRenamed;
 import com.dailysubway.member.MemberSignedOut;
 import com.dailysubway.member.Members;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
@@ -30,17 +25,15 @@ class RoomSocketHandler extends TextWebSocketHandler {
     private final MessageCodec codec;
     private final Members members;
     private final Clock clock;
-    private final Map<String, Room> rooms;
+    private final LiveRooms rooms;
     private final Map<String, SocketConnection> connections = new ConcurrentHashMap<>();
 
-    RoomSocketHandler(RoomProperties policy, MessageCodec codec, Members members, Clock clock) {
+    RoomSocketHandler(LiveRooms rooms, RoomProperties policy, MessageCodec codec, Members members, Clock clock) {
+        this.rooms = rooms;
         this.policy = policy;
         this.codec = codec;
         this.members = members;
         this.clock = clock;
-        Identities identities = new Identities(new SecureRandom());
-        this.rooms = policy.names().stream()
-                .collect(Collectors.toUnmodifiableMap(Function.identity(), name -> new Room(policy, identities)));
     }
 
     @Override
@@ -69,12 +62,13 @@ class RoomSocketHandler extends TextWebSocketHandler {
     }
 
     private void join(SocketConnection connection, Boarding who, ClientMessage message, Instant now) {
-        if (message instanceof ClientMessage.Join(String name, String resumeKey) && rooms.containsKey(name)) {
-            connection.room = rooms.get(name);
-            connection.room.join(connection, resumeKey, who, now);
-        } else {
+        Room room = message instanceof ClientMessage.Join join ? rooms.find(join.room()).orElse(null) : null;
+        if (room == null) {
             connection.close(CloseReason.WRONG_JOIN);
+            return;
         }
+        connection.room = room;
+        room.join(connection, ((ClientMessage.Join) message).resumeKey(), who, now);
     }
 
     private Boarding whoIs(WebSocketSession session) {
@@ -82,11 +76,6 @@ class RoomSocketHandler extends TextWebSocketHandler {
                 .flatMap(members::find)
                 .map(Boarding::of)
                 .orElse(Boarding.GUEST);
-    }
-
-    @TransactionalEventListener
-    void on(MemberRenamed event) {
-        rooms.values().forEach(room -> room.rename(event.memberId(), event.publicId().toString(), event.name()));
     }
 
     @EventListener
@@ -134,7 +123,7 @@ class RoomSocketHandler extends TextWebSocketHandler {
     @Scheduled(fixedRateString = "${room.broadcast-interval:200ms}")
     void tick() {
         Instant now = clock.instant();
-        rooms.values().forEach(room -> room.tick(now));
+        rooms.tick(now);
         for (SocketConnection connection : connections.values()) {
             if (connection.room == null && !now.isBefore(connection.openedAt.plus(policy.joinLimit()))) {
                 connection.close(CloseReason.WRONG_JOIN);
