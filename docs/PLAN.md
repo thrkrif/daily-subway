@@ -2,8 +2,8 @@
 status: draft
 version: "0.1"
 based_on:
-  - docs/PRD.md@0.2
-  - docs/ARCHITECTURE.md@0.1
+  - docs/PRD.md@0.3
+  - docs/ARCHITECTURE.md@0.2
 ---
 
 # PLAN — <프로젝트 이름> 구현 계획

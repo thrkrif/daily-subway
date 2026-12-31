@@ -1,7 +1,7 @@
 ---
 status: confirmed
 based_on:
-  - docs/PRD.md@0.2
+  - docs/PRD.md@0.3
 ---
 
 # ADR-0002: 실시간 방은 WebSocket 과 서버 메모리로 만든다
