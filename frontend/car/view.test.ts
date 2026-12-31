@@ -52,6 +52,17 @@ test("통로에 서 있으면 등 뒤의 카메라가 의자 옆 기둥 뒤로 �
   }
 });
 
+test("벽이나 의자에 붙어 있어도 카메라가 머리 속으로 들어가지 않는다", () => {
+  for (const z of [0, 0.4, 0.8, 1.2, -1.2, 1.72, -1.72]) {
+    for (let yaw = 0; yaw < 6.3; yaw += 0.1) {
+      const { position, target } = followPose({ yaw, pitch: 0.2, zoom: 1 }, { x: toWorldX(11), z, seated: 0 }, 16 / 9);
+
+      const distance = Math.hypot(position.x - target.x, position.y - target.y, position.z - target.z);
+      expect(distance, `z ${z}, yaw ${yaw}`).toBeGreaterThan(0.45);
+    }
+  }
+});
+
 test("끌어서 둘러봐도 바닥 아래나 반대편 벽 뒤로 넘어가지 않는다", () => {
   let orbit = createOrbit("cutaway");
   for (let i = 0; i < 100; i++) orbit = drag("cutaway", orbit, 40, 40);

@@ -62,13 +62,22 @@ export function cutawayPose(orbit: Orbit, focusX: number, aspect: number): Pose 
   return { position: along(target, direction(orbit), distance), target, fov };
 }
 
+/** 벽 쪽으로 물러날 틈이 모자라면 카메라를 옆이나 앞으로 돌린다. 그대로 두면 머리 속으로 들어간다 */
+function turnFromWall(dir: Point, z: number, side: number): Point {
+  const wall = Math.sign(dir.z);
+  const lack = clamp((0.9 - (side - wall * z)) / 0.9, 0, 1);
+  const outward = Math.min(Math.abs(dir.z), mix(1, -0.3, lack));
+  const length = Math.hypot(dir.x, dir.y, outward);
+  return { x: dir.x / length, y: dir.y / length, z: (wall * outward) / length };
+}
+
 export function followPose(orbit: Orbit, subject: Subject, aspect: number): Pose {
   const target = { x: subject.x, y: mix(1.08, 0.98, subject.seated), z: subject.z };
-  const dir = direction(orbit);
   const room = roomAt(subject.x);
   // 통로에서는 기둥이 나와 카메라 사이에 끼지 않게 그 안쪽까지만 물러난다
   const aisle = POLE_Z - 0.15;
   const side = Math.min(room.halfWidth - 0.2, Math.abs(subject.z) < aisle ? aisle : Infinity);
+  const dir = turnFromWall(direction(orbit), subject.z, side);
   // 벽, 바닥, 천장에 닿기 전까지만 물러난다
   const reach = (from: number, step: number, min: number, max: number) =>
     Math.abs(step) < 1e-4 ? Infinity : Math.max(0, ((step > 0 ? max : min) - from) / step);

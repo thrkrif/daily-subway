@@ -1,24 +1,8 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import type { Look } from "./look";
+import type { Figure } from "./figure";
 import { merge, Parts } from "./parts";
 import { hash, hashText } from "./random";
-
-/** 그릴 승객 한 명의 지금 모습 */
-export type Figure = {
-  id: string;
-  look: Look;
-  x: number;
-  z: number;
-  /** 바라보는 방향(라디안). 0 은 가까운 쪽 */
-  facing: number;
-  /** 0 은 섬, 1 은 앉음 */
-  seated: number;
-  /** 0 은 멈춤, 1 은 걸음 */
-  walking: number;
-  /** 걸음의 어디쯤인지(라디안) */
-  stride: number;
-};
 
 export type Passengers = {
   group: THREE.Group;
