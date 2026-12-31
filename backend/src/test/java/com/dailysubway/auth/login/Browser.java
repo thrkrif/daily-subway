@@ -55,6 +55,10 @@ final class Browser {
         return write("POST", path, json);
     }
 
+    HttpResponse<String> delete(String path) {
+        return write("DELETE", path, "");
+    }
+
     private HttpResponse<String> write(String method, String path, String json) {
         HttpRequest.Builder request = request(path)
                 .method(method, HttpRequest.BodyPublishers.ofString(json))

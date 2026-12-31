@@ -2,11 +2,13 @@ package com.dailysubway.member.account;
 
 import com.dailysubway.member.MemberProfile;
 import com.dailysubway.member.Members;
+import jakarta.servlet.http.HttpSession;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -35,6 +37,14 @@ class MeController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void rename(Principal principal, @RequestBody NameRequest request) {
         members.rename(Members.idOf(principal), request.name());
+    }
+
+    /** 모든 기기의 세션은 {@link com.dailysubway.member.MemberLeft} 를 받은 쪽이 지운다. 여기서는 이 브라우저의 쿠키를 지운다. */
+    @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void leave(Principal principal, HttpSession session) {
+        members.leave(Members.idOf(principal));
+        session.invalidate();
     }
 
     record MeResponse(Me member) {}

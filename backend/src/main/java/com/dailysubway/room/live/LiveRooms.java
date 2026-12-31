@@ -1,5 +1,6 @@
 package com.dailysubway.room.live;
 
+import com.dailysubway.member.MemberLeft;
 import com.dailysubway.member.MemberRenamed;
 import com.dailysubway.room.ChatLine;
 import com.dailysubway.room.Rooms;
@@ -50,6 +51,11 @@ class LiveRooms implements Rooms {
     @Override
     public void clearChat() {
         rooms.values().forEach(Room::clearChat);
+    }
+
+    @TransactionalEventListener
+    void on(MemberLeft event) {
+        rooms.values().forEach(room -> room.expelMember(event.memberId(), CloseReason.SIGNED_OUT));
     }
 
     @TransactionalEventListener

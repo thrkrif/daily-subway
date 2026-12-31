@@ -52,7 +52,8 @@ class MemberRideTest {
 
     @BeforeEach
     void reset() {
-        jdbc.execute("truncate member, spring_session cascade");
+        jdbc.execute("truncate member, spring_session, report cascade");
+        PROVIDERS.account = "1";
         browser = new Browser(port);
     }
 
@@ -140,6 +141,58 @@ class MemberRideTest {
         theirs.next("left");
         assertThat(theirs.closed).isNotDone();
         theirs.socket.sendText("{\"type\":\"leave\"}", true);
+    }
+
+    @Test
+    @DisplayName("탈퇴하면 모든 기기의 세션과 연결이 끊기고, 어느 테이블에도 그 회원이 남지 않는다")
+    void leave() throws Exception {
+        browser.login("kakao");
+        browser.get("/api/v1/me");
+        rename("졸린 너구리");
+        long me = jdbc.queryForObject("select id from member", Long.class);
+        Browser phone = new Browser(port);
+        phone.login("kakao");
+        Ride onPhone = ride(phone);
+        onPhone.next("welcome");
+        Ride guest = ride(new Browser(port));
+        guest.next("welcome");
+        browser.post("/api/v1/rooms/line2/messages", "{\"content\":\"안녕\"}");
+        long other = jdbc.queryForObject(
+                "insert into member (public_id, name, created_at) values (gen_random_uuid(), '토끼', now()) returning id", Long.class);
+        jdbc.update("insert into block values (?, ?, now()), (?, ?, now())", me, other, other, me);
+        jdbc.update("""
+                insert into report (message_id, message_content, message_sent_at, reported_member_id, reporter_member_id, created_at)
+                values (1, '신고된 말', now(), ?, ?, now()), (2, '신고한 말', now(), ?, ?, now())""", me, other, other, me);
+
+        assertThat(browser.delete("/api/v1/me").statusCode()).isEqualTo(204);
+
+        assertThat(browser.sessionCookie()).isNull();
+        assertThat(onPhone.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4002);
+        guest.next("left");
+        assertThat(guest.closed).isNotDone();
+        assertThat(phone.get("/api/v1/me").body()).isEqualTo("{\"member\":null}");
+        assertThat(count("spring_session where principal_name is not null")).isZero();
+        assertThat(jdbc.queryForList("select id from member", Long.class)).containsExactly(other);
+        assertThat(count("social_account")).isZero();
+        assertThat(count("chat_message")).isZero();
+        assertThat(count("block")).isZero();
+        assertThat(count("report where reported_member_id = " + me + " or reporter_member_id = " + me)).isZero();
+        assertThat(count("report")).isEqualTo(2);
+
+        browser.login("kakao");
+        assertThat(browser.get("/api/v1/me").body()).contains("\"name\":null");
+        guest.socket.sendText("{\"type\":\"leave\"}", true);
+    }
+
+    @Test
+    @DisplayName("로그인하지 않으면 탈퇴할 수 없다")
+    void leaveAsGuest() {
+        browser.get("/api/v1/me");
+        assertThat(browser.delete("/api/v1/me").body()).contains("UNAUTHENTICATED");
+    }
+
+    private int count(String rows) {
+        return jdbc.queryForObject("select count(*) from " + rows, Integer.class);
     }
 
     private HttpResponse<String> rename(String name) {
