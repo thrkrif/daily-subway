@@ -7,7 +7,7 @@ import type { ServerMessage } from "@/live/messages";
 import { RideScreen } from "./RideScreen";
 
 const push = vi.hoisted(() => vi.fn());
-const car = vi.hoisted(() => ({ supported: true, options: null as unknown, setView: vi.fn(), moveWindow: vi.fn(), setQuality: vi.fn(), setOutside: vi.fn(), above: () => null, dispose: vi.fn() }));
+const car = vi.hoisted(() => ({ supported: true, options: null as unknown, setView: vi.fn(), setQuality: vi.fn(), setOutside: vi.fn(), above: () => null, dispose: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 const sound = vi.hoisted(() => ({ play: vi.fn(), ride: vi.fn(), fadeOut: vi.fn(), dispose: vi.fn() }));
 vi.mock("./sound/sound", async (original) => ({ ...(await original<typeof import("./sound/sound")>()), createSound: () => sound }));
@@ -43,6 +43,13 @@ const ride = (seconds: number) =>
 const openOn = (phone: boolean) => {
   window.matchMedia = vi.fn().mockReturnValue({ matches: phone });
   render(<RideScreen />);
+};
+const showPeople = () => click(screen.getByRole("tab", { name: /참여자/ }));
+/** 설정에서 고른다 */
+const setUp = (group: string, name: string) => {
+  click(screen.getByRole("button", { name: "설정" }));
+  click(within(screen.getByRole("group", { name: group })).getByRole("radio", { name }));
+  click(screen.getByRole("button", { name: "설정" }));
 };
 
 beforeEach(() => {
@@ -81,20 +88,17 @@ describe("패널", () => {
   test("넓은 화면에서는 열린 채로, 휴대폰에서는 닫힌 채로 시작한다", () => {
     openOn(false);
     expect(screen.getByRole("complementary")).toBeTruthy();
-    expect(tool("패널").getAttribute("aria-pressed")).toBe("true");
-  });
+    expect(tool("채팅").getAttribute("aria-pressed")).toBe("true");
 
-  test("휴대폰에서는 도구 막대로 연다", () => {
+    cleanup();
     openOn(true);
     expect(screen.queryByRole("complementary")).toBeNull();
-
-    click(tool("패널"));
-
-    expect(screen.getByRole("complementary")).toBeTruthy();
+    expect(tool("채팅").getAttribute("aria-pressed")).toBe("false");
   });
 
   test("참여자에는 NPC 를 세지 않고 나와 내가 있는 칸만 보인다", () => {
     openOn(false);
+    showPeople();
 
     expect(screen.getByRole("tab", { name: "참여자 1" }).getAttribute("aria-selected")).toBe("true");
     expect(within(screen.getByRole("tabpanel")).getByRole("listitem").textContent).toBe("나1호차");
@@ -110,31 +114,50 @@ describe("패널", () => {
     click(tool("채팅"));
     expect(screen.getByRole("tab", { name: "채팅" }).getAttribute("aria-selected")).toBe("true");
     expect(tool("채팅").getAttribute("aria-pressed")).toBe("true");
+    // 참여자를 보다가 눌러도 닫는다
+    showPeople();
     click(tool("채팅"));
 
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 
+  test("단축키로 열어도 누른 글자가 입력칸에 들어가지 않는다", () => {
+    openOn(true);
+
+    const typed = fireEvent.keyDown(document.body, { code: "KeyC", key: "c" });
+
+    expect(screen.getByRole("complementary")).toBeTruthy();
+    expect(typed).toBe(false);
+  });
+
   test("화살표로 탭을 옮긴다", () => {
     openOn(false);
 
-    fireEvent.keyDown(screen.getByRole("tab", { name: /참여자/ }), { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByRole("tab", { name: "채팅" }), { key: "ArrowRight" });
 
-    const chat = screen.getByRole("tab", { name: "채팅" });
-    expect(chat.getAttribute("aria-selected")).toBe("true");
-    expect(document.activeElement).toBe(chat);
+    const people = screen.getByRole("tab", { name: /참여자/ });
+    expect(people.getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(people);
   });
 });
 
-test("미니맵을 단축키와 버튼으로 열고 닫는다", () => {
+test("도구 막대에는 자주 쓰는 다섯 가지만 둔다", () => {
+  openOn(true);
+  const labels = () => [...screen.getByRole("navigation", { name: "도구" }).children].map(({ textContent }) => textContent);
+  expect(labels()).toEqual(["앉기", "창밖", "채팅", "소리", "내리기"]);
+
+  click(tool("창밖"));
+  expect(labels()).toEqual(["그만 보기", "채팅", "소리", "내리기"]);
+});
+
+test("미니맵을 단축키와 설정으로 열고 닫는다", () => {
   openOn(false);
-  expect(tool("미니맵").getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByTestId("minimap")).toBeTruthy();
 
   fireEvent.keyDown(document.body, { code: "KeyM" });
-  expect(tool("미니맵").getAttribute("aria-pressed")).toBe("false");
   expect(screen.queryByTestId("minimap")).toBeNull();
 
-  click(tool("미니맵"));
+  setUp("미니맵", "보기");
   expect(screen.getByTestId("minimap")).toBeTruthy();
 });
 
@@ -218,13 +241,12 @@ describe("창밖 구경", () => {
 
   test("창문 앞으로 갔다가 보던 시점으로 돌아온다", () => {
     openOn(true);
-    click(tool("등 뒤"));
+    setUp("시점", "등 뒤");
+    expect(car.setView).toHaveBeenLastCalledWith("follow");
 
     click(tool("창밖"));
     expect(car.setView).toHaveBeenLastCalledWith("window");
     expect(screen.queryByRole("button", { name: "앉기" })).toBeNull();
-    click(tool("옆 창문"));
-    expect(car.moveWindow).toHaveBeenLastCalledWith(1);
 
     click(tool("그만 보기"));
     expect(car.setView).toHaveBeenLastCalledWith("follow");
@@ -317,7 +339,10 @@ describe("함께 타기", () => {
   const status = (now: LiveStatus) => act(() => (live.options as LiveOptions).onStatus(now));
   const welcome = (...others: string[]) =>
     receive({ type: "welcome", passengerId: "me", resumeKey: "r", serverTime: "2026-12-31T00:00:00Z", passengers: [passenger("me"), ...others.map((id) => passenger(id))] });
-  const rows = () => within(screen.getByRole("tabpanel")).getAllByRole("listitem").map(({ textContent }) => textContent);
+  const rows = () => {
+    showPeople();
+    return within(screen.getByRole("tabpanel")).getAllByRole("listitem").map(({ textContent }) => textContent);
+  };
   const ids = () => cabin().figures.map(({ id }) => id).filter((id) => !id.startsWith("npc"));
 
   test("타고 내리는 승객이 객차와 목록에 바로 보이고, NPC 는 세지 않는다", () => {
@@ -399,6 +424,7 @@ describe("함께 타기", () => {
   test("비회원이 로그인을 시작하면 방을 적어 두고 내린다", async () => {
     member.loadMe.mockResolvedValue(null);
     openOn(false);
+    showPeople();
 
     click(await screen.findByRole("button", { name: "로그인" }));
     const kakao = screen.getByRole("link", { name: "카카오 로그인" });
@@ -413,6 +439,7 @@ describe("함께 타기", () => {
   test("회원은 패널에서 이름을 바꾼다", async () => {
     member.loadMe.mockResolvedValue({ publicId: "p", name: "졸린 너구리", chatSuspendedUntil: null });
     openOn(false);
+    showPeople();
 
     fireEvent.change(await screen.findByRole("textbox", { name: "내 이름" }), { target: { value: "깬 너구리" } });
     click(screen.getByRole("button", { name: "바꾸기" }));
@@ -465,7 +492,6 @@ describe("함께 타기", () => {
     test("비회원이 입력칸 자리를 누르면 로그인 안내가 나온다", async () => {
       member.loadMe.mockResolvedValue(null);
       openOn(false);
-      click(tool("채팅"));
 
       click(await screen.findByRole("button", { name: "로그인하고 채팅하기" }));
 
@@ -578,10 +604,12 @@ describe("함께 타기", () => {
       moderation.loadBlocks.mockResolvedValue([rabbit]);
       openOn(false);
       board();
+      showPeople();
 
       await screen.findByRole("heading", { name: "차단한 사람" });
 
-      expect(ids()).toEqual(["me", "2222"]);
+      // 목록을 그린 다음에 객차에서 감춘다
+      await waitFor(() => expect(ids()).toEqual(["me", "2222"]));
       expect(rows()).toEqual(["승객 me (나)1호차", "승객 22221호차", "토끼풀기"]);
     });
 
@@ -589,6 +617,7 @@ describe("함께 타기", () => {
       moderation.loadBlocks.mockRejectedValueOnce(new TypeError("끊김")).mockResolvedValue([rabbit]);
       openOn(false);
       board();
+      showPeople();
 
       click(await screen.findByRole("button", { name: "다시 불러오기" }));
 

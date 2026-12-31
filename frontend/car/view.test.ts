@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CEILING, HALF_LENGTH, HALF_WIDTH, HEADER, POLE_Z, toWorldX, windowsNear } from "./layout";
+import { CEILING, HALF_LENGTH, HALF_WIDTH, HEADER, nearestWindow, POLE_Z, toWorldX } from "./layout";
 import { createOrbit, cutawayPose, drag, followPose, hiddenWalls, windowPose, zoom } from "./view";
 
 const me = { x: toWorldX(13), z: 0, seated: 0 };
@@ -98,15 +98,14 @@ test("카메라가 밖에 있는 쪽의 벽만 감춘다", () => {
 });
 
 describe("창밖 구경", () => {
-  test("같은 칸의 큰 창문 셋을 왼쪽부터 준다", () => {
-    expect(windowsNear(toWorldX(13))).toEqual([7.5, 14.5, 21.5].map(toWorldX));
-    expect(windowsNear(toWorldX(40))).toEqual([37.5, 44.5, 51.5].map(toWorldX));
+  test.each([[2, 7.5], [13, 14.5], [28, 21.5], [40, 37.5]])("%d번 칸에서는 가장 가까운 큰 창문을 본다", (at, window) => {
+    expect(nearestWindow(toWorldX(at))).toBe(toWorldX(window));
   });
 
   test("아무리 둘러보고 확대해도 객차 안에서 먼 쪽 창을 본다", () => {
     for (const dx of [-5000, 0, 5000]) for (const factor of [0.01, 1, 100]) {
       const orbit = zoom("window", drag("window", createOrbit("window"), dx, dx), factor);
-      const { position, target } = windowPose(orbit, windowsNear(0)[1], 0.5);
+      const { position, target } = windowPose(orbit, nearestWindow(0), 0.5);
 
       expect(Object.values(hiddenWalls(position))).not.toContain(true);
       expect(target.z).toBeLessThan(position.z);

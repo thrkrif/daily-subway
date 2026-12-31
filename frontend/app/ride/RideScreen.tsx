@@ -43,6 +43,14 @@ const QUALITIES: { value: Quality; label: string }[] = [
   { value: "light", label: "가볍게" },
 ];
 const NPC_OPTIONS = NPC_COUNTS.map((value) => ({ value, label: `${value}명` }));
+const VIEWS: { value: "cutaway" | "follow"; label: string }[] = [
+  { value: "cutaway", label: "비스듬히" },
+  { value: "follow", label: "등 뒤" },
+];
+const MINIMAP: { value: "on" | "off"; label: string }[] = [
+  { value: "on", label: "보기" },
+  { value: "off", label: "숨기기" },
+];
 /** 방 이름은 노선의 키다(API 5장). 첫 버전은 2호선 하나다 */
 const ROOM = "line2";
 const NOTICE_MS = 2200;
@@ -90,7 +98,7 @@ function Ride() {
   const [minimapOpen, setMinimapOpen] = useState(true);
   // 휴대폰에서는 객차가 먼저 보이게 패널을 닫고 시작한다
   const [panelOpen, setPanelOpen] = useState(() => !matchMedia("(max-width: 40rem)").matches);
-  const [tab, setTab] = useState<PanelTab>("people");
+  const [tab, setTab] = useState<PanelTab>("chat");
 
   /** 처음에는 null. 앉거나 일어선 뒤에만 스크린리더에 알린다 */
   const [sitting, setSitting] = useState<boolean | null>(null);
@@ -164,9 +172,9 @@ function Ride() {
   useEffect(() => {
     const shortcuts: Record<string, () => void> = {
       KeyM: () => setMinimapOpen((open) => !open),
-      KeyP: () => setPanelOpen((open) => !open),
+      KeyC: toggleChat,
       KeyB: () => setAtWindow((now) => !now),
-      // 창밖을 보는 동안에는 시점 버튼이 없으므로 단축키도 쓰지 않는다
+      // 창밖을 보는 동안에는 바뀐 시점이 보이지 않는다
       KeyV: () => !atWindow && setView((now) => (now === "follow" ? "cutaway" : "follow")),
       KeyN: toggleSound,
       Escape: () => setAtWindow(false),
@@ -174,7 +182,11 @@ function Ride() {
     const press = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
       if (e.target instanceof Element && e.target.closest("input, textarea, select")) return;
-      shortcuts[e.code]?.();
+      const run = shortcuts[e.code];
+      if (!run) return;
+      // 채팅 입력칸으로 옮겨 가면 누른 글자가 그 칸에 들어간다
+      e.preventDefault();
+      run();
     };
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
@@ -238,15 +250,14 @@ function Ride() {
 
   function lookOutside() {
     setAtWindow(!atWindow);
-    // 이어서 방향키로 창문을 옮길 수 있게 객차로 돌아간다
+    // 이어서 Esc 로 그만 볼 수 있게 객차로 돌아간다
     canvas.current?.focus({ preventScroll: true });
   }
 
-  const chatOpen = panelOpen && tab === "chat";
   function toggleChat() {
     flushSync(() => {
       setTab("chat");
-      setPanelOpen(!chatOpen);
+      setPanelOpen(!panelOpen);
     });
     // 휴대폰에서는 자판이 화면을 가리므로 입력칸을 누를 때까지 기다린다
     if (matchMedia("(pointer: fine)").matches) chatInput.current?.focus();
@@ -259,6 +270,8 @@ function Ride() {
 
   const settings = (
     <MenuButton icon="settings" label="설정" classNames={{ root: styles.settings, button: styles.button, menu: styles.settingsMenu }}>
+      <Choice legend="시점" options={VIEWS} value={view} onChange={(next) => setView(next)} />
+      <Choice legend="미니맵" options={MINIMAP} value={minimapOpen ? "on" : "off"} onChange={(next) => setMinimapOpen(next === "on")} />
       <OutsideChoices
         value={outside}
         onChange={(next) => {
@@ -302,7 +315,7 @@ function Ride() {
           aria-label="2호선 객차 두 칸"
           aria-describedby="hint"
         />
-        <p id="hint" className={styles.hint}>{atWindow ? "좌우 방향키로 창문을 옮기고, Esc로 돌아가요." : "방향키로 걷고, Space로 앉아요."}</p>
+        <p id="hint" className={styles.hint}>{atWindow ? "화면을 끌어 둘러보고, Esc로 돌아가요." : "방향키로 걷고, Space로 앉아요."}</p>
         <p role="status" className="visually-hidden">{atWindow ? "창밖을 보고 있어요." : ""}</p>
         <p role="status" className="visually-hidden">{sitting === null ? "" : sitting ? "자리에 앉았어요." : "자리에서 일어났어요."}</p>
         <Overheads {...{ engine, myId, people, bubbles }} />
@@ -321,16 +334,10 @@ function Ride() {
         <Dock
           onGetOff={getOff}
           tools={[
-            { icon: "minimap", label: "미니맵", pressed: minimapOpen, shortcut: "M", onClick: () => setMinimapOpen(!minimapOpen) },
-            { icon: "panel", label: "패널", pressed: panelOpen, shortcut: "P", onClick: () => setPanelOpen(!panelOpen) },
-            ...(atWindow
-              ? [{ icon: "nextWindow" as const, label: "옆 창문", onClick: () => engine.current?.moveWindow(1) }]
-              : [
-                  { icon: "seat" as const, label: sitting ? "일어서기" : "앉기", shortcut: "Space", onClick: toggleSeat },
-                  { icon: "view" as const, label: "등 뒤", pressed: view === "follow", shortcut: "V", onClick: () => setView(view === "follow" ? "cutaway" : "follow") },
-                ]),
+            // 창밖을 보는 동안에는 내 모습이 보이지 않아 앉거나 일어서지 않는다
+            ...(atWindow ? [] : [{ icon: "seat" as const, label: sitting ? "일어서기" : "앉기", shortcut: "Space", onClick: toggleSeat }]),
             { icon: "window", label: atWindow ? "그만 보기" : "창밖", shortcut: atWindow ? "Escape" : "B", onClick: lookOutside },
-            { icon: "chat", label: "채팅", pressed: chatOpen, onClick: toggleChat },
+            { icon: "chat", label: "채팅", pressed: panelOpen, shortcut: "C", onClick: toggleChat },
           ]}
         >
           <SoundMenu choice={soundChoice} recording={recording} onChange={chooseSound} />

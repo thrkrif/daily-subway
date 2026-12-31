@@ -7,7 +7,7 @@ import type { Figure } from "./figure";
 import type { Spot } from "./floor";
 import { stationSign } from "./guide";
 import { createInsideMaterials } from "./insideMaterial";
-import { seatSpot, windowsNear } from "./layout";
+import { nearestWindow, seatSpot } from "./layout";
 import { createLight } from "./light";
 import { createOutside } from "./outside/outside";
 import { DEFAULT_CHOICE, isDark, type OutsideChoice } from "./outside/choice";
@@ -29,8 +29,6 @@ export type Measure = { fps: number; triangles: number; calls: number };
 
 export type CarEngine = {
   setView(view: ViewMode): void;
-  /** 창밖 구경에서 옆 창문으로 옮긴다. 끝에서는 반대쪽 끝으로 간다. 1 은 오른쪽, -1 은 왼쪽 */
-  moveWindow(step: 1 | -1): void;
   setQuality(quality: Quality): void;
   setOutside(choice: OutsideChoice): void;
   /** 그 승객의 머리 위가 화면의 어디인지(픽셀). 화면 밖이거나 창밖을 보는 중이면 null */
@@ -90,8 +88,8 @@ export function createCarEngine({ canvas, line, cabin, clock, onReady, onMeasure
   scene.add(outside.group, body.group, passengers.group, light.group, myMark, goalMark);
 
   const orbits: Record<ViewMode, Orbit> = { cutaway: createOrbit("cutaway"), follow: createOrbit("follow"), window: createOrbit("window") };
-  /** 창밖 구경: 고른 창문의 차례와, 그 창문을 따라가는 카메라의 자리 */
-  let windows = windowsNear(0), windowIndex = 0, windowX = 0;
+  /** 창밖 구경에서 보는 창문 */
+  let windowX = 0;
   let view: ViewMode = "cutaway";
   let drawn: Cabin["figures"] | null = null;
   let direction: Spot | null = null;
@@ -118,18 +116,12 @@ export function createCarEngine({ canvas, line, cabin, clock, onReady, onMeasure
       if (floor && seat) cabin.tap({ seat, floor });
     },
     steer(next) {
-      // 창밖을 보는 동안에는 걷지 않고 창문을 옮긴다. 내 모습은 그대로 있는다
-      if (view === "window" && next?.x && !direction?.x) moveWindow(next.x > 0 ? 1 : -1);
       direction = next;
     },
     toggleSeat() {
       if (view !== "window") cabin.toggleSeat();
     },
   });
-
-  function moveWindow(step: 1 | -1) {
-    windowIndex = (windowIndex + step + windows.length) % windows.length;
-  }
 
   const resize = () => {
     const { clientWidth, clientHeight } = canvas;
@@ -176,7 +168,6 @@ export function createCarEngine({ canvas, line, cabin, clock, onReady, onMeasure
 
   function moveCamera(subject: Figure, dt: number) {
     focusX = focusX === null ? subject.x : mix(focusX, subject.x, ease(5, dt));
-    windowX = reducedMotion.matches ? windows[windowIndex] : mix(windowX, windows[windowIndex], ease(5, dt));
     pose = poseFor(view, focusX, subject);
     if (change) {
       const { from } = change;
@@ -297,10 +288,7 @@ export function createCarEngine({ canvas, line, cabin, clock, onReady, onMeasure
       if (next === view) return;
       view = next;
       if (next === "window") {
-        const { x } = cabin.figures[0];
-        windows = windowsNear(x);
-        windowIndex = windows.reduce((best, at, i) => (Math.abs(at - x) < Math.abs(windows[best] - x) ? i : best), 0);
-        windowX = windows[windowIndex];
+        windowX = nearestWindow(cabin.figures[0].x);
         orbits.window = createOrbit("window");
       }
       if (next === "follow") {
@@ -310,7 +298,6 @@ export function createCarEngine({ canvas, line, cabin, clock, onReady, onMeasure
       }
       if (pose && !reducedMotion.matches) change = { from: pose, progress: 0 };
     },
-    moveWindow,
     setQuality(quality) {
       renderer.setPixelRatio(Math.min(devicePixelRatio, quality === "high" ? 2 : 1.25));
       light.castShadow(quality === "high");
