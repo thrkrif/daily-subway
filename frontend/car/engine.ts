@@ -15,7 +15,7 @@ import { phaseAt, type Phase } from "./outside/phase";
 import { createRailway } from "./outside/railway";
 import { createRide, type RideState } from "./outside/ride";
 import { paletteFor } from "./outside/weather";
-import { createPassengers } from "./passengers";
+import { createPassengers, inSight } from "./passengers";
 import type { ServerClock } from "./serverClock";
 import { SIGN_FONT } from "./sign";
 import { createTrainClock, MAX_SPEED } from "./trainClock";
@@ -144,21 +144,26 @@ export function createCarEngine({ canvas, line, cabin, clock, onReady, onMeasure
     orbits.follow = { ...orbits.follow, yaw: yaw + Math.sin(behind - yaw) * 1.5 * dt };
   }
 
-  function movePassengers(time: number, dt: number) {
+  function movePassengers(dt: number) {
     steer(dt);
     cabin.update(dt);
     if (drawn !== cabin.figures) {
       drawn = cabin.figures;
       passengers.setFigures(drawn);
     }
-    // 창문 앞으로 다가간 뒤에는 창을 가리는 승객을 그리지 않는다
-    const atWindow = view === "window" && (change === null || change.progress > 0.45);
-    passengers.pose(time, atWindow ? (figure) => blocksWindow(figure, windowX) : undefined);
     const [me] = drawn;
     myMark.position.set(me.x, 0.012, me.z);
     myMark.visible = me.seated < 0.5 && view !== "window";
     goalMark.visible = cabin.goal !== null;
     if (cabin.goal) goalMark.position.set(cabin.goal.x, 0.012, cabin.goal.z);
+  }
+
+  /** 카메라를 옮긴 다음에 부른다 */
+  function posePassengers(time: number) {
+    const seen = inSight(camera);
+    // 창문 앞으로 다가간 뒤에는 창을 가리는 승객을 그리지 않는다
+    const atWindow = view === "window" && (change === null || change.progress > 0.45);
+    passengers.pose(time, atWindow ? (figure) => seen(figure) && !blocksWindow(figure, windowX) : seen);
   }
 
   function poseFor(mode: ViewMode, x: number, subject: Figure): Pose {
@@ -241,8 +246,9 @@ export function createCarEngine({ canvas, line, cabin, clock, onReady, onMeasure
     body.setGuide(stationSign(train, line.stations), epoch / 1000);
     moveTrain(state, now / 1000, dt);
     onRide?.(state.speed / MAX_SPEED, state.river !== null || railway.isRiver(state.track), dt);
-    movePassengers(now / 1000, dt);
+    movePassengers(dt);
     moveCamera(cabin.figures[0], dt);
+    posePassengers(now / 1000);
     moveOutside(state, train.nextStation, now / 1000, dt);
     renderer.render(scene, camera);
 

@@ -9,15 +9,28 @@ import { buildContactShadow, createSoftShadowMaterial } from "./softShadow";
 export type Passengers = {
   group: THREE.Group;
   setFigures(figures: readonly Figure[]): void;
-  /** 자세를 다시 계산한다. `figures` 의 값을 바꾼 뒤 프레임마다 부른다. `isHidden` 인 승객은 그리지 않는다 */
-  pose(time: number, isHidden?: (figure: Figure) => boolean): void;
+  /** 자세를 다시 계산한다. `figures` 의 값을 바꾼 뒤 프레임마다 부른다. `isShown` 인 승객만 그린다 */
+  pose(time: number, isShown: (figure: Figure) => boolean): void;
 };
 
 type PartName = "skull" | "face" | "short" | "long" | "cap" | "torso" | "bag" | "arm" | "hand" | "thigh" | "shin" | "shoe";
 const PAIRED: PartName[] = ["arm", "hand", "thigh", "shin", "shoe"];
 const NO_SHADOW: PartName[] = ["face", "hand", "shoe"];
 const SHOES = "#f1f1ee";
+/** 승객과 바닥에 진 그림자를 함께 감싸는 공. 그림자는 해의 반대쪽(x, z 가 커지는 쪽)으로 진다(`light.ts`) */
+const REACH = { x: 0.4, y: 0.7, z: 0.85, radius: 1.8 };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** 화면에 들어오는 승객인지. 휴대폰에는 객차의 일부만 보여, 나머지를 빼면 그릴 것이 크게 준다 */
+export function inSight(camera: THREE.Camera): (figure: Figure) => boolean {
+  camera.updateMatrixWorld();
+  const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  const sphere = new THREE.Sphere(undefined, REACH.radius);
+  return ({ x, z }) => {
+    sphere.center.set(x + REACH.x, REACH.y, z + REACH.z);
+    return frustum.intersectsSphere(sphere);
+  };
+}
 
 /** 승객을 몸의 부분마다 한 번에 모두 그린다. 승객이 늘어도 그리는 횟수는 그대로다(ARCHITECTURE 4.5). */
 export function createPassengers(inside: InsideMaterials): Passengers {
@@ -27,7 +40,9 @@ export function createPassengers(inside: InsideMaterials): Passengers {
   const rig = createRig();
   const zero = () => Object.fromEntries(names.map((name) => [name, 0])) as Record<PartName, number>;
   let figures: readonly Figure[] = [];
-  let sways: number[] = [];
+  let sways = new Map<string, number>();
+  /** 색을 칠해 둔 승객. 그리는 차례가 바뀌면 다시 칠한다 */
+  let painted: readonly Figure[] = [];
   let capacity = 32;
   let meshes = allocate();
   const contactGeometry = buildContactShadow(), contactMaterial = createSoftShadowMaterial();
@@ -47,6 +62,7 @@ export function createPassengers(inside: InsideMaterials): Passengers {
       names.map((name) => {
         const count = capacity * (PAIRED.includes(name) ? 2 : 1);
         const mesh: THREE.InstancedMesh = new THREE.InstancedMesh(geometries[name], name === "face" ? inside.painted : inside.plain, count);
+        mesh.name = name;
         mesh.castShadow = !NO_SHADOW.includes(name);
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
@@ -57,48 +73,54 @@ export function createPassengers(inside: InsideMaterials): Passengers {
     ) as Record<PartName, THREE.InstancedMesh>;
   }
 
+  function paint(shown: readonly Figure[]) {
+    painted = shown;
+    const used = zero();
+    const color = new THREE.Color();
+    const add = (name: PartName, value: string) => meshes[name].setColorAt(used[name]++, color.set(value));
+    for (const { look } of shown) {
+      add("skull", look.skin);
+      used.face++;
+      add(look.hairStyle, look.hair);
+      add("torso", look.shirt);
+      if (look.bag) add("bag", look.bag);
+      for (let i = 0; i < 2; i++) {
+        add("arm", look.shirt);
+        add("hand", look.skin);
+        add("thigh", look.pants);
+        add("shin", look.pants);
+        add("shoe", SHOES);
+      }
+    }
+    contacts.count = shown.length;
+    for (const name of names) {
+      const mesh = meshes[name];
+      mesh.count = used[name];
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
   return {
     group,
     setFigures(next) {
       figures = next;
-      sways = next.map((figure) => hash(hashText(figure.id), 8) * 6);
+      sways = new Map(next.map(({ id }) => [id, hash(hashText(id), 8) * 6]));
       if (next.length > capacity) {
         capacity = next.length * 2;
         for (const mesh of [...Object.values(meshes), contacts]) mesh.dispose();
         meshes = allocate();
         contacts = allocateContacts();
-      }
-      contacts.count = next.length;
-      const used = zero();
-      const color = new THREE.Color();
-      const add = (name: PartName, value: string) => meshes[name].setColorAt(used[name]++, color.set(value));
-      for (const { look } of figures) {
-        add("skull", look.skin);
-        used.face++;
-        add(look.hairStyle, look.hair);
-        add("torso", look.shirt);
-        if (look.bag) add("bag", look.bag);
-        for (let i = 0; i < 2; i++) {
-          add("arm", look.shirt);
-          add("hand", look.skin);
-          add("thigh", look.pants);
-          add("shin", look.pants);
-          add("shoe", SHOES);
-        }
-      }
-      for (const name of names) {
-        const mesh = meshes[name];
-        mesh.count = used[name];
-        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        painted = [];
       }
     },
-    pose(time, isHidden) {
+    pose(time, isShown) {
+      const shown = figures.filter(isShown);
+      if (shown.length !== painted.length || shown.some((figure, i) => figure !== painted[i])) paint(shown);
       const used = zero();
       const put = (name: PartName, joint: THREE.Object3D) => meshes[name].setMatrixAt(used[name]++, joint.matrixWorld);
-      figures.forEach((figure, i) => {
-        rig.root.scale.setScalar(isHidden?.(figure) ? 0 : 1);
-        poseRig(rig, figure, time, sways[i]);
-        contacts.setMatrixAt(i, placeContact(figure, rig.root.scale.x));
+      shown.forEach((figure, i) => {
+        poseRig(rig, figure, time, sways.get(figure.id) ?? 0);
+        contacts.setMatrixAt(i, placeContact(figure));
         put("skull", rig.head);
         put("face", rig.head);
         put(figure.look.hairStyle, rig.head);
@@ -120,8 +142,8 @@ export function createPassengers(inside: InsideMaterials): Passengers {
 /** 앉으면 그림자가 방석 위로 올라간다 */
 const CUSHION_TOP = 0.39;
 const contact = new THREE.Matrix4();
-function placeContact({ x, z, seated }: Figure, visible: number) {
-  const size = visible * mix(1, 0.86, seated);
+function placeContact({ x, z, seated }: Figure) {
+  const size = mix(1, 0.86, seated);
   return contact.makeScale(size, 1, size).setPosition(x, mix(0.014, CUSHION_TOP, seated), z);
 }
 
@@ -197,7 +219,7 @@ function buildBody(): Record<PartName, THREE.BufferGeometry> {
       new THREE.SphereGeometry(0.298, 18, 7, 0, Math.PI * 2, 0, Math.PI * 0.46),
       new THREE.CylinderGeometry(0.19, 0.19, 0.022, 18).scale(1, 1, 0.95).translate(0, 0.055, 0.22),
     ),
-    torso: plain(new RoundedBoxGeometry(0.36, 0.42, 0.25, 3, 0.1).translate(0, 0.2, 0)),
+    torso: plain(new RoundedBoxGeometry(0.36, 0.42, 0.25, 2, 0.1).translate(0, 0.2, 0)),
     bag: plain(new RoundedBoxGeometry(0.28, 0.32, 0.15, 2, 0.06).translate(0, 0.22, -0.185)),
     arm: plain(limb(0.058, 0.2)),
     hand: plain(new THREE.SphereGeometry(0.056, 8, 6).translate(0, -0.27, 0)),
