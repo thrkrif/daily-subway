@@ -10,15 +10,17 @@ import { createServerClock } from "@/car/serverClock";
 import { line2 } from "@/lines/lines";
 import { Choice } from "./Choice";
 import { Dock } from "./Dock";
+import { MenuButton } from "./MenuButton";
 import { Minimap } from "./Minimap";
 import { OutsideChoices } from "./OutsideChoices";
 import { Panel, type PanelTab } from "./Panel";
 import styles from "./ride.module.css";
 import { RideHeader } from "./RideHeader";
 import { loadNpcCount, loadQuality, loadScenery, loadWeather, NPC_COUNTS, saveNpcCount, saveQuality, saveScenery, saveWeather } from "./settings";
-import { SettingsMenu } from "./SettingsMenu";
+import { SoundMenu } from "./SoundMenu";
 import { StationGuide } from "./StationGuide";
 import { useNotice } from "./useNotice";
+import { useSound } from "./useSound";
 
 const QUALITIES: { value: Quality; label: string }[] = [
   { value: "high", label: "높음" },
@@ -66,6 +68,7 @@ function Ride() {
   const [atWindow, setAtWindow] = useState(false);
   const [quality, setQuality] = useState(loadQuality);
   const [outside, setOutside] = useState<OutsideChoice>(() => ({ ...DEFAULT_CHOICE, scenery: loadScenery(), weather: loadWeather() }));
+  const { sound, choice: soundChoice, recording, choose: chooseSound, toggle: toggleSound } = useSound();
   const [npcCount, setNpcCount] = useState(loadNpcCount);
   const [minimapOpen, setMinimapOpen] = useState(true);
   // 휴대폰에서는 객차가 먼저 보이게 패널을 닫고 시작한다
@@ -90,11 +93,14 @@ function Ride() {
         showCarNotice(`${number}호차`);
       },
     });
-    const newEngine = createCarEngine({ canvas: canvas.current, line: line2, cabin: newCabin, clock, onMeasure: crowd ? setMeasure : undefined });
+    const newEngine = createCarEngine({
+      canvas: canvas.current, line: line2, cabin: newCabin, clock, onMeasure: crowd ? setMeasure : undefined,
+      onRide: (speed, onBridge, dt) => sound.current?.ride(speed, onBridge, dt),
+    });
     cabin.current = newCabin;
     engine.current = newEngine;
     return () => newEngine.dispose();
-  }, [clock, crowd, showCarNotice]);
+  }, [clock, crowd, showCarNotice, sound]);
 
   useEffect(() => cabin.current?.setNpcCount(crowd ?? npcCount), [crowd, npcCount]);
   useEffect(() => engine.current?.setView(atWindow ? "window" : view), [view, atWindow]);
@@ -103,9 +109,10 @@ function Ride() {
 
   useEffect(() => {
     if (!leaving) return;
+    sound.current?.fadeOut(FAREWELL_MS / 1000);
     const timer = setTimeout(() => router.push("/"), FAREWELL_MS);
     return () => clearTimeout(timer);
-  }, [leaving, router]);
+  }, [leaving, router, sound]);
 
   useEffect(() => {
     const shortcuts: Record<string, () => void> = {
@@ -114,6 +121,7 @@ function Ride() {
       KeyB: () => setAtWindow((now) => !now),
       // 창밖을 보는 동안에는 시점 버튼이 없으므로 단축키도 쓰지 않는다
       KeyV: () => !atWindow && setView((now) => (now === "follow" ? "cutaway" : "follow")),
+      KeyN: toggleSound,
       Escape: () => setAtWindow(false),
     };
     const press = (e: KeyboardEvent) => {
@@ -123,7 +131,7 @@ function Ride() {
     };
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
-  }, [atWindow]);
+  });
 
   function getOff(e: MouseEvent) {
     // 새 탭으로 여는 것은 내리는 것이 아니다
@@ -162,7 +170,7 @@ function Ride() {
   }
 
   const settings = (
-    <SettingsMenu>
+    <MenuButton icon="settings" label="설정" classNames={{ root: styles.settings, button: styles.button, menu: styles.settingsMenu }}>
       <OutsideChoices
         value={outside}
         onChange={(next) => {
@@ -190,7 +198,7 @@ function Ride() {
           saveQuality(next);
         }}
       />
-    </SettingsMenu>
+    </MenuButton>
   );
 
   return (
@@ -234,7 +242,9 @@ function Ride() {
             { icon: "window", label: atWindow ? "그만 보기" : "창밖", shortcut: atWindow ? "Escape" : "B", onClick: lookOutside },
             { icon: "chat", label: "채팅", pressed: chatOpen, onClick: toggleChat },
           ]}
-        />
+        >
+          <SoundMenu choice={soundChoice} recording={recording} onChange={chooseSound} />
+        </Dock>
       </main>
 
       {panelOpen && <Panel tab={tab} onTabChange={setTab} carNumber={carNumber} onInvite={copyInvite} />}
