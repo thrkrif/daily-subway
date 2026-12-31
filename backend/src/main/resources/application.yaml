@@ -12,6 +12,9 @@ spring:
     properties:
       hibernate.jdbc.time_zone: UTC
 
+server:
+  forward-headers-strategy: framework   # 같은 출처인지 볼 때 방문자가 연 주소(Caddy 가 알려 줌)와 견준다
+
 management:
   endpoints:
     web:

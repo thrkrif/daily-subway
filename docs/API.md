@@ -7,6 +7,10 @@ based_on:
   - docs/DATA-MODEL.md@0.1
 covers:
   - backend/src/main/java/com/dailysubway/common/error/**
+  - backend/src/main/java/com/dailysubway/room/live/ClientMessage.java
+  - backend/src/main/java/com/dailysubway/room/live/ServerMessage.java
+  - backend/src/main/java/com/dailysubway/room/live/CloseReason.java
+  - frontend/car/layout.ts
 ---
 
 # API — 오늘의 지하철
@@ -123,7 +127,7 @@ API 가 없는 기능: FR-0303(지난 채팅 지우기)은 서버가 정해진 �
 |---|---|---|---|
 | `GET /ws` | 공개 | FR-0201, FR-0202, FR-0203, FR-0204, FR-0301 | WebSocket 연결. 같은 출처만 받는다 |
 
-- 메시지는 `type` 이 있는 JSON 객체 하나다. 모르는 `type` 은 버린다.
+- 메시지는 `type` 이 있는 JSON 객체 하나다. 모르는 `type`, 읽을 수 없는 글, 범위를 벗어난 값, 1초에 20개를 넘는 메시지는 답하지 않고 버린다.
 - 회원인지는 연결할 때의 세션 쿠키로 정한다. 이름을 정하지 않은 사람은 비회원으로 탄다.
 - 좌표는 시안의 객차 칸을 단위로 쓰는 소수다. 서버는 범위를 벗어난 값을 버린다. 문과 의자를 피하는 일은 화면이 한다.
 
@@ -143,7 +147,7 @@ API 가 없는 기능: FR-0303(지난 채팅 지우기)은 서버가 정해진 �
 | `join` | `room`, `resumeKey`(없으면 뺌) | 연결하고 가장 먼저 보낸다. 끊긴 지 PRD P-10 안이고 키가 맞으면 같은 승객으로 이어진다 |
 | `move` | `x`, `y`, `angle` | 움직일 때만 보낸다. 앉아 있었으면 일어난다 |
 | `sit` | `seat` | 자리에 앉는다. 비어 있으면 `moves` 로 모두에게 알린다 |
-| `leave` | - | 내리기. 바로 방에서 뺀다 |
+| `leave` | - | 내리기. 바로 방에서 빼고 서버가 연결을 닫는다(코드 1000) |
 | `ping` | - | 연결이 살아 있는지 확인한다. 서버는 `pong` 으로 답한다 |
 
 ### 5.2 서버 → 화면
@@ -153,7 +157,7 @@ API 가 없는 기능: FR-0303(지난 채팅 지우기)은 서버가 정해진 �
 | `welcome` | `passengerId`, `resumeKey`, `serverTime`, `passengers` | `join` 의 답. `passengers` 에는 나도 들어 있다. `serverTime` 으로 열차 시계를 맞춘다(FR-0205) |
 | `joined` | `passenger` | 누가 탔다 |
 | `left` | `passengerId` | 누가 내렸거나, 끊긴 뒤 PRD P-10 이 지났다 |
-| `moves` | `items` | 그동안 바뀐 위치 모음. 한 건은 `passengerId`, `x`, `y`, `angle`, `seat` |
+| `moves` | `items` | 그동안 바뀐 위치 모음. 한 건은 `passengerId`, `x`, `y`, `angle`, `seat`. 내 것도 들어 있다. `seat` 이 있으면 `x`, `y` 대신 그 자리에 그린다 |
 | `seatTaken` | `seat` | `sit` 이 거절됨. 다른 사람이 먼저 앉았다 |
 | `renamed` | `passengerId`, `name` | 이름이 바뀌었다 |
 | `chat` | 4장의 채팅 한 건 + `passengerId` | 새 채팅. `passengerId` 의 캐릭터 위에 말풍선을 띄운다 |
@@ -176,8 +180,8 @@ API 가 없는 기능: FR-0303(지난 채팅 지우기)은 서버가 정해진 �
 
 | 코드 | 뜻 | 화면이 할 일 |
 |---|---|---|
-| 4001 | 같은 회원이 다른 탭이나 기기에서 탔다 | 다시 연결하지 않고 안내한다 |
+| 4001 | 같은 회원이 다른 탭이나 기기에서 탔다. 탭을 복제해 같은 `resumeKey` 로 탄 경우도 같다 | 다시 연결하지 않고 안내한다 |
 | 4002 | 로그아웃했거나 탈퇴했다 | 다시 연결하지 않고 첫 화면으로 간다 |
 | 4003 | 방이 가득 찼다(PRD P-06) | 다시 연결하지 않고 안내한다 |
-| 4004 | 없는 방이거나 `join` 을 보내지 않았다 | 첫 화면으로 간다 |
-| 그 밖 | 배포, 네트워크 끊김 | 간격을 조금씩 다르게 두고 다시 연결한다(ARCHITECTURE 9장) |
+| 4004 | 없는 방이거나, 10초 안에 `join` 을 보내지 않았거나, `join` 보다 다른 메시지를 먼저 보냈다 | 첫 화면으로 간다 |
+| 그 밖 | 배포, 네트워크 끊김, 받는 속도가 너무 느림 | 간격을 조금씩 다르게 두고 다시 연결한다(ARCHITECTURE 9장) |

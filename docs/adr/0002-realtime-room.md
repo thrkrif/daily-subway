@@ -20,7 +20,7 @@ based_on:
 
 - 서버를 다시 띄우면 방이 비고 모든 연결이 끊긴다. 화면이 자동으로 다시 연결해 방에 들어간다. 채팅은 DB 에 있어 남는다.
 - 서버를 두 대 이상으로 늘리려면 방 상태를 나누는 방법(Redis 등)을 새 ADR 로 정해야 한다. 그 전까지 앱은 반드시 한 개만 띄운다.
-- 표준 WebSocket 세션은 동시에 보내기를 허용하지 않으므로, 세션을 `ConcurrentWebSocketSessionDecorator` 로 감싼다.
+- 표준 WebSocket 세션은 동시에 보내기를 허용하지 않으므로, 연결마다 스레드 하나만 보낸다([ARCHITECTURE](../ARCHITECTURE.md) 4.1). 처음에 적은 `ConcurrentWebSocketSessionDecorator` 는 먼저 보내던 스레드를 붙잡아, 느린 승객 한 명이 방을 멈출 수 있어 쓰지 않는다(2026-12-31, T-009, 에이전트 결정).
 - 메시지 종류와 형식은 [API](../API.md) 가 원본이다.
 
 ## 버린 대안
