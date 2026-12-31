@@ -7,6 +7,7 @@ public enum ErrorCode {
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력이 올바르지 않습니다"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다"),
     CSRF_INVALID(HttpStatus.FORBIDDEN, "요청을 확인할 수 없습니다"),
+    NAME_REQUIRED(HttpStatus.FORBIDDEN, "이름을 먼저 정해야 합니다"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류가 발생했습니다");
 

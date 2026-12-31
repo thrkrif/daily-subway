@@ -8,8 +8,8 @@ package com.dailysubway.room.live;
  */
 record Passenger(String passengerId, String publicId, String name, double x, double y, int angle, Integer seat) {
 
-    static Passenger guest(String passengerId, String name, double x, double y) {
-        return new Passenger(passengerId, null, name, x, y, 0, null);
+    Passenger renamed(String publicId, String name) {
+        return new Passenger(passengerId, publicId, name, x, y, angle, seat);
     }
 
     Passenger movedTo(double x, double y, int angle) {

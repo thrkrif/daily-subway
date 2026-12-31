@@ -47,6 +47,16 @@ final class Browser {
         return send(request);
     }
 
+    HttpResponse<String> put(String path, String json) {
+        HttpRequest.Builder request = request(path)
+                .PUT(HttpRequest.BodyPublishers.ofString(json))
+                .header("Content-Type", "application/json");
+        if (cookies.containsKey("XSRF-TOKEN")) {
+            request.header("X-XSRF-TOKEN", cookies.get("XSRF-TOKEN").getValue());
+        }
+        return send(request);
+    }
+
     String sessionCookie() {
         return cookies.containsKey("SESSION") ? cookies.get("SESSION").getValue() : null;
     }

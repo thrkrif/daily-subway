@@ -2,15 +2,19 @@ package com.dailysubway.auth.login;
 
 import com.dailysubway.common.error.ApiException;
 import com.dailysubway.common.error.ErrorCode;
+import com.dailysubway.member.MemberSignedOut;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.ObjectPostProcessor;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -34,11 +38,15 @@ class SecurityConfiguration {
 
     private final AuthProperties properties;
     private final HandlerExceptionResolver errors;
+    private final ApplicationEventPublisher events;
 
     SecurityConfiguration(
-            AuthProperties properties, @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors) {
+            AuthProperties properties,
+            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver errors,
+            ApplicationEventPublisher events) {
         this.properties = properties;
         this.errors = errors;
+        this.events = events;
     }
 
     @Bean
@@ -48,6 +56,7 @@ class SecurityConfiguration {
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/ws", "/actuator/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/me").permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(login -> login
                         .authorizedClientRepository(new DiscardedTokens())
@@ -65,6 +74,7 @@ class SecurityConfiguration {
                         }))
                 .logout(logout -> logout
                         .logoutUrl("/api/v1/auth/logout")
+                        .addLogoutHandler((request, response, authentication) -> signedOut(request))
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
                 .csrf(csrf -> csrf.spa())
                 .exceptionHandling(handling -> handling
@@ -101,6 +111,13 @@ class SecurityConfiguration {
             log.error("소셜 로그인 실패", ex);
         }
         response.sendRedirect("/?login=failed");
+    }
+
+    private void signedOut(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            events.publishEvent(new MemberSignedOut(session.getId()));
+        }
     }
 
     private void respond(HttpServletRequest request, HttpServletResponse response, ErrorCode code) {

@@ -1,19 +1,26 @@
 package com.dailysubway.room.live;
 
+import com.dailysubway.member.MemberRenamed;
+import com.dailysubway.member.MemberSignedOut;
+import com.dailysubway.member.Members;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.PongMessage;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
+import org.springframework.web.socket.server.support.HttpSessionHandshakeInterceptor;
 
 /** 연결에서 온 메시지를 방에 전한다(API 5장). */
 @Component
@@ -21,13 +28,15 @@ class RoomSocketHandler extends TextWebSocketHandler {
 
     private final RoomProperties policy;
     private final MessageCodec codec;
+    private final Members members;
     private final Clock clock;
     private final Map<String, Room> rooms;
     private final Map<String, SocketConnection> connections = new ConcurrentHashMap<>();
 
-    RoomSocketHandler(RoomProperties policy, MessageCodec codec, Clock clock) {
+    RoomSocketHandler(RoomProperties policy, MessageCodec codec, Members members, Clock clock) {
         this.policy = policy;
         this.codec = codec;
+        this.members = members;
         this.clock = clock;
         Identities identities = new Identities(new SecureRandom());
         this.rooms = policy.names().stream()
@@ -38,7 +47,8 @@ class RoomSocketHandler extends TextWebSocketHandler {
     public void afterConnectionEstablished(WebSocketSession session) {
         Instant now = clock.instant();
         RateLimit rateLimit = new RateLimit(policy.messagesPerSecond(), now);
-        connections.put(session.getId(), new SocketConnection(session, codec, rateLimit, now));
+        String sessionId = (String) session.getAttributes().get(HttpSessionHandshakeInterceptor.HTTP_SESSION_ID_ATTR_NAME);
+        connections.put(session.getId(), new SocketConnection(session, sessionId, codec, rateLimit, now));
     }
 
     @Override
@@ -50,7 +60,7 @@ class RoomSocketHandler extends TextWebSocketHandler {
         }
         codec.read(text.getPayload()).ifPresent(message -> {
             if (connection.room == null) {
-                join(connection, message, now);
+                join(connection, whoIs(session), message, now);
             } else {
                 connection.room.heard(connection, now);
                 handle(connection, message);
@@ -58,12 +68,33 @@ class RoomSocketHandler extends TextWebSocketHandler {
         });
     }
 
-    private void join(SocketConnection connection, ClientMessage message, Instant now) {
+    private void join(SocketConnection connection, Boarding who, ClientMessage message, Instant now) {
         if (message instanceof ClientMessage.Join(String name, String resumeKey) && rooms.containsKey(name)) {
             connection.room = rooms.get(name);
-            connection.room.join(connection, resumeKey, now);
+            connection.room.join(connection, resumeKey, who, now);
         } else {
             connection.close(CloseReason.WRONG_JOIN);
+        }
+    }
+
+    private Boarding whoIs(WebSocketSession session) {
+        return Optional.ofNullable(Members.idOf(session.getPrincipal()))
+                .flatMap(members::find)
+                .map(Boarding::of)
+                .orElse(Boarding.GUEST);
+    }
+
+    @TransactionalEventListener
+    void on(MemberRenamed event) {
+        rooms.values().forEach(room -> room.rename(event.memberId(), event.publicId().toString(), event.name()));
+    }
+
+    @EventListener
+    void on(MemberSignedOut event) {
+        for (SocketConnection connection : connections.values()) {
+            if (event.sessionId().equals(connection.sessionId) && connection.room != null) {
+                connection.room.expel(connection, CloseReason.SIGNED_OUT);
+            }
         }
     }
 

@@ -1,5 +1,6 @@
 package com.dailysubway.member.account;
 
+import com.dailysubway.member.MemberProfile;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -32,5 +33,19 @@ class Member {
 
     Long id() {
         return id;
+    }
+
+    UUID publicId() {
+        return publicId;
+    }
+
+    void rename(String name) {
+        this.name = name;
+    }
+
+    /** 이미 풀린 채팅 정지는 없는 것으로 본다. */
+    MemberProfile profileAt(Instant now) {
+        boolean suspended = chatSuspendedUntil != null && now.isBefore(chatSuspendedUntil);
+        return new MemberProfile(id, publicId, name, suspended ? chatSuspendedUntil : null);
     }
 }
