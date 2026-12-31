@@ -9,6 +9,10 @@ export const HALF_WIDTH = 2;
 /** 의자 끝에 선 기둥의 폭 방향 자리. 안쪽이 통로다 */
 export const POLE_Z = HALF_WIDTH - 0.62;
 export const CEILING = 2.5;
+/** 천장 등 두 줄의 폭 방향 자리 */
+export const LAMP_Z = 0.74;
+/** 창문 위에서 천장까지 안쪽으로 기울어 나온 면. 화면이 여기에 붙는다. 깊이는 벽에서 잰다 */
+export const HEADER = { bottom: 2.02, bottomDepth: 0.1, topDepth: 0.31 } as const;
 
 /** 두 칸이 시작하는 칸 좌표. 한 칸은 29칸이고 양 끝 한 칸은 벽이다 */
 export const CAR_TILES = [0, 30] as const;

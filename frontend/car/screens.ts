@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import type { StationSign } from "./guide";
-import { BENCHES, CAR_TILES, GANGWAY, HALF_WIDTH, SIDES, toWorldX, type Side } from "./layout";
+import { BENCHES, CAR_TILES, GANGWAY, SIDES, toWorldX, type Side } from "./layout";
 import { createSign, SIGN_FONT } from "./sign";
+import { onHeader } from "./wallGeometry";
 
 /** 서비스 안내. 광고 자리로 쓰지 않는다(PRD FR-0510) */
 const NOTICES = [
@@ -11,6 +12,8 @@ const NOTICES = [
 ];
 /** 한 장을 보여 주는 시간. 옆 화면은 한 장씩 어긋난다 */
 const SLIDE_SECONDS = 6;
+/** 화면을 끼우는 틀보다 조금 앞 */
+export const SCREEN_LIFT = 0.028;
 
 /** 천장 화면(역 안내와 서비스 안내)과 연결 통로 화면(서비스 안내) */
 export function createScreens() {
@@ -59,14 +62,15 @@ export function createScreens() {
   const ceilingSlides = [station, ...wide].map((sign) => sign.material);
   const posterSlides = posters.map((sign) => sign.material);
 
-  /** 천장 바로 아래, 큰 창문 위 */
+  /** 큰 창문 위의 기울어 나온 면 */
   const onSide = SIDES.map((side) => ({
     side,
     meshes: CAR_TILES.flatMap((car) =>
       BENCHES.filter(({ priority }) => !priority).map(({ tile, width }, i) => {
         const mesh = add(2.3, 0.44, ceilingSlides, i + (side > 0 ? 2 : 0));
-        mesh.position.set(toWorldX(car + tile + width / 2), 2.22, side * (HALF_WIDTH - 0.014));
-        if (side > 0) mesh.rotation.y = Math.PI;
+        const { y, z, tilt } = onHeader(side, SCREEN_LIFT);
+        mesh.position.set(toWorldX(car + tile + width / 2), y, z);
+        mesh.rotation.set(tilt, side > 0 ? Math.PI : 0, 0);
         return mesh;
       }),
     ),

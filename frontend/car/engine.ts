@@ -6,6 +6,7 @@ import { watchControls } from "./controls";
 import type { Figure } from "./figure";
 import type { Spot } from "./floor";
 import { stationSign } from "./guide";
+import { createInsideMaterials } from "./insideMaterial";
 import { seatSpot, windowsNear } from "./layout";
 import { createLight } from "./light";
 import { createOutside } from "./outside/outside";
@@ -73,10 +74,10 @@ export function createCarEngine({ canvas, line, cabin, clock, onMeasure, onRide 
   const camera = new THREE.PerspectiveCamera(39, 1, 0.1, 700);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
-  const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
+  const inside = createInsideMaterials();
   const windowFilm = createWindowFilm();
-  const body = createCarBody(lit, windowFilm.material);
-  const passengers = createPassengers(lit);
+  const body = createCarBody(inside, windowFilm.material);
+  const passengers = createPassengers(inside);
   const light = createLight();
   const myMark = createMark(0.27, 0.32, "#2fa85a");
   const goalMark = createMark(0.12, 0.17, "#1f7a3f");
@@ -213,6 +214,7 @@ export function createCarEngine({ canvas, line, cabin, clock, onMeasure, onRide 
     outside.setPalette(phase, palette);
     light.setPalette(palette);
     body.setGlass(palette.glass);
+    inside.setWindowLight(palette.sky.low, dark ? 0.5 : 1.15);
     windowFilm.set(palette.falling);
     fog.color.set(palette.sky.low);
     fog.near = palette.fog.near;
