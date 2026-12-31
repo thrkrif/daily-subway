@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { loadMe, logout, saveName, type Me } from "@/api/me";
+import { leave, loadMe, logout, saveName, type Me } from "@/api/me";
 
 /** 로그인한 회원. `undefined` 는 아직 모르는 것, `null` 은 로그인하지 않은 것이다 */
 export function useMe() {
@@ -25,5 +25,10 @@ export function useMe() {
     setMe(null);
   }, []);
 
-  return { me, rename, signOut };
+  const quit = useCallback(async () => {
+    await leave();
+    setMe(null);
+  }, []);
+
+  return { me, rename, signOut, quit };
 }

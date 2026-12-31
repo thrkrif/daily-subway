@@ -11,4 +11,5 @@
 .dialog::backdrop { background: color-mix(in oklab, var(--color-paper) 80%, transparent); }
 .dialog h2 { font-size: var(--text-lg); letter-spacing: -0.02em; }
 .dialog > p { margin-block: var(--space-xs) var(--space-md); color: var(--color-ink-2); }
+.dialog > form { margin-top: var(--space-sm); }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }

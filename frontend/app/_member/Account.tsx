@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import type { Me } from "@/api/me";
 import { Dialog } from "@/app/_ui/Dialog";
 import ui from "@/app/_ui/ui.module.css";
+import { LeaveDialog } from "./LeaveDialog";
 import { LoginDialog } from "./LoginDialog";
 import styles from "./member.module.css";
 import { NameForm } from "./NameForm";
@@ -11,19 +12,20 @@ import { useMe } from "./useMe";
 
 /** 첫 화면 위 막대의 로그인. 로그인하고 돌아온 뒤의 일도 여기서 한다(API 2장) */
 export function Account() {
-  const { me, rename, signOut } = useMe();
+  const { me, ...actions } = useMe();
   // 로그인했는지 알기 전에는 버튼이 바뀌며 깜빡이지 않게 비워 둔다
-  return me === undefined ? null : <Known {...{ me, rename, signOut }} />;
+  return me === undefined ? null : <Known me={me} {...actions} />;
 }
 
 type Props = {
   me: Me | null;
   rename(name: string): Promise<void>;
   signOut(): Promise<void>;
+  quit(): Promise<void>;
 };
-type Open = "login" | "name" | "failed" | "logoutFailed" | null;
+type Open = "login" | "name" | "account" | "leave" | "left" | "failed" | "logoutFailed" | null;
 
-function Known({ me, rename, signOut }: Props) {
+function Known({ me, rename, signOut, quit }: Props) {
   const router = useRouter();
   const [result] = useState(() => new URLSearchParams(location.search).get("login"));
   const [room] = useState(rememberedRoom);
@@ -50,7 +52,7 @@ function Known({ me, rename, signOut }: Props) {
     <div className={styles.account}>
       {me ? (
         <>
-          {me.name ? <b>{me.name}</b> : <button type="button" className={ui.button} onClick={() => setOpen("name")}>이름 정하기</button>}
+          <button type="button" className={me.name ? styles.myName : ui.button} aria-haspopup="dialog" onClick={() => setOpen("account")}>{me.name ?? "이름 정하기"}</button>
           <button type="button" className={ui.button} onClick={() => signOut().catch(() => setOpen("logoutFailed"))}>로그아웃</button>
         </>
       ) : (
@@ -71,6 +73,38 @@ function Known({ me, rename, signOut }: Props) {
             }}
           />
           <button type="button" className={styles.later} onClick={close}>나중에 정하기</button>
+        </Dialog>
+      )}
+      {open === "account" && me && (
+        <Dialog title="내 계정" onClose={close}>
+          <NameForm
+            label="지하철에서 쓰는 이름"
+            submit={me.name ? "바꾸기" : "정하기"}
+            current={me.name}
+            onSave={async (name) => {
+              await rename(name);
+              close();
+            }}
+          />
+          <div className={styles.accountEnd}>
+            <button type="button" className={ui.button} onClick={close}>닫기</button>
+            <button type="button" className={styles.later} onClick={() => setOpen("leave")}>탈퇴하기</button>
+          </div>
+        </Dialog>
+      )}
+      {open === "leave" && (
+        <LeaveDialog
+          onLeave={async () => {
+            await quit();
+            setOpen("left");
+          }}
+          onClose={close}
+        />
+      )}
+      {open === "left" && (
+        <Dialog title="탈퇴했어요" onClose={close}>
+          <p>그동안 함께 타 주셔서 고마워요. 로그인하지 않아도 지하철은 탈 수 있어요.</p>
+          <button type="button" className={ui.button} onClick={close}>닫기</button>
         </Dialog>
       )}
       {open === "failed" && (

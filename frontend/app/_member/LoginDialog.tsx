@@ -30,7 +30,11 @@ export function LoginDialog({ onStart, onClose }: Props) {
           Google로 로그인
         </a>
       </div>
-      <button type="button" className={ui.button} onClick={onClose}>닫기</button>
+      <div className={styles.loginEnd}>
+        <button type="button" className={ui.button} onClick={onClose}>닫기</button>
+        {/* 타고 있는 지하철에서 내리지 않게 새 탭으로 연다 */}
+        <a href="/privacy" target="_blank" rel="noopener">개인정보 처리방침<span className="visually-hidden"> (새 탭)</span></a>
+      </div>
     </Dialog>
   );
 }

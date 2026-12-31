@@ -106,6 +106,7 @@ export function Board() {
       <footer className={styles.foot}>
         <div className={styles.foot__in}>
           <Mark className={styles.foot__mark} />
+          <p><Link href="/privacy">개인정보 처리방침</Link></p>
           <p>소요시간: 서울교통공사 「역간거리 및 소요시간」 (2024-08-10)</p>
           <p>사진: <a href={photo.credit.href}>{photo.credit.by}</a>, {photo.credit.license}, 위키미디어 공용</p>
         </div>

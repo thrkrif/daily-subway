@@ -38,6 +38,12 @@ test("노선을 바꾸면 사진과 출처, 급행 안내가 따라 바뀐다", 
   expect(screen.getByText(/급행 정차역/)).toBeTruthy();
 });
 
+test("개인정보 처리방침을 연다", () => {
+  render(<HomePage />);
+
+  expect(screen.getByRole("link", { name: "개인정보 처리방침" }).getAttribute("href")).toBe("/privacy");
+});
+
 test("타기 버튼은 고른 노선을 방 이름으로 넘긴다", () => {
   render(<HomePage />);
   const form = screen.getByRole("button", { name: "지하철 타기" }).closest("form")!;
