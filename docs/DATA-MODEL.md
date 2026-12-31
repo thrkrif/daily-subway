@@ -2,15 +2,13 @@
 status: draft
 version: "0.1"
 based_on:
-  - docs/PRD.md@0.2
-  - docs/ARCHITECTURE.md@0.1
+  - docs/PRD.md@0.3
+  - docs/ARCHITECTURE.md@0.2
 ---
 
 # DATA-MODEL — 오늘의 지하철
 
 테이블·컬럼·제약의 원본이다. 스키마 변경은 마이그레이션 도구로만 하고, 병합된 마이그레이션은 고치지 않는다 (AGENTS.md 7장).
-
-"제안"이라고 적힌 것은 PRD 에서 아직 정하지 않은 것이다. 3장에 모아 둔다.
 
 ## 1. 공통 규칙
 
@@ -51,7 +49,7 @@ spring_session ── spring_session_attributes
 - 처음 로그인하면 `name` 이 `NULL` 인 행을 만들고, 이름을 정하면 가입이 끝난다(FR-0101). 그 전에는 비회원과 같은 일만 할 수 있다.
 - 이름은 겹쳐도 된다. 사람은 `public_id` 로 구분한다.
 - 탈퇴(FR-0105)하면 행을 지운다. 연결된 행은 아래 표의 외래키 규칙대로 처리되고, 세션은 `auth` 가 지운다.
-- 관리자가 채팅을 정지할 때(FR-0403)는 `chat_suspended_until` 을 채운다. 기간을 정해 두든 건마다 정하든(PRD P-11) 같은 컬럼을 쓴다.
+- 관리자가 채팅을 정지할 때(FR-0403)는 `chat_suspended_until` 을 채운다. 기간은 건마다 정한다(PRD P-11).
 - 운영자를 구분하는 `role` 컬럼은 두지 않는다. 첫 버전의 관리자 조치는 DB 에서 하므로 읽는 코드가 없다. 관리자 화면을 만들 때(PRD 7장) 더한다.
 
 ### 2.2 `social_account` (모듈 `member`)
@@ -90,14 +88,14 @@ spring_session ── spring_session_attributes
 | message_id | BIGINT NOT NULL | 신고된 채팅의 `id`. 채팅은 매일 지우므로 외래키를 걸지 않는다 |
 | message_content | VARCHAR(300) NOT NULL | 신고할 때 복사한 내용 |
 | message_sent_at | TIMESTAMPTZ NOT NULL | 그 채팅을 보낸 시각 |
-| reported_member_id | BIGINT NULL FK → `member` | 채팅을 보낸 회원. 탈퇴하면 `NULL` (제안) |
-| reporter_member_id | BIGINT NULL FK → `member` | 신고한 회원. 탈퇴하면 `NULL` (제안) |
+| reported_member_id | BIGINT NULL FK → `member` | 채팅을 보낸 회원. 탈퇴하면 `NULL` |
+| reporter_member_id | BIGINT NULL FK → `member` | 신고한 회원. 탈퇴하면 `NULL` |
 | created_at | TIMESTAMPTZ NOT NULL | 신고한 시각. 보존 기간(PRD P-08)을 여기서부터 센다 |
 | handled_at | TIMESTAMPTZ NULL | 관리자가 처리한 시각. `NULL` 이면 아직 처리하지 않은 신고 |
 
 - `UNIQUE (reporter_member_id, message_id)`: 한 사람이 같은 메시지를 두 번 신고할 수 없다.
 - 인덱스 `(created_at)`: 보존 기간이 지난 행을 지운다. `(reported_member_id)`: 탈퇴할 때와 관리자가 볼 때 쓴다.
-- 탈퇴와의 관계(제안): 신고 기록은 PRD P-08 까지 두되 누구였는지는 지운다(`ON DELETE SET NULL`).
+- 회원이 탈퇴해도 신고 기록은 PRD P-08 까지 두고 누구였는지만 지운다(`ON DELETE SET NULL`, PRD 4장 규칙).
 
 ### 2.5 `block` (모듈 `moderation`)
 
@@ -116,12 +114,3 @@ spring_session ── spring_session_attributes
 - Spring Session JDBC 가 정한 구조를 그대로 쓴다. 고정한 버전의 `schema-postgresql.sql` 을 마이그레이션으로 옮기고, 자동 생성은 끈다(ARCHITECTURE 5장).
 - `principal_name` 에는 회원의 `id` 를 넣는다. 공급자의 사용자 번호가 세션에 남지 않게 하고, 탈퇴할 때 이 값으로 그 회원의 세션을 모두 찾아 지우기 위해서다.
 - 만료된 세션은 Spring Session 이 주기적으로 지운다.
-
-## 3. 확인이 필요한 제안
-
-답이 나오면 PRD 에 적고 "제안" 표시를 지운다. 나머지 제안은 [API](API.md) 6장에 있다.
-
-| 항목 | 제안 | 다르게 정하면 |
-|---|---|---|
-| 탈퇴한 회원의 신고 기록 (PRD 4장 미정) | PRD P-08 까지 두고, 누구였는지는 지운다 | 바로 지우려면 `report` 의 외래키를 `ON DELETE CASCADE` 로 바꾼다 |
-| 채팅이 정지된 회원이 탈퇴하고 다시 가입할 때 | 정지가 풀리는 것을 첫 버전의 한계로 둔다 | 막으려면 정지가 끝날 때까지 소셜 계정 번호를 남겨야 하고, 처리방침에도 적어야 한다 |
