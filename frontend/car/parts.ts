@@ -4,6 +4,10 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 export type Span = readonly [number, number];
 export type Vector = readonly [number, number, number];
+/** 색. 객차 안의 도형은 비치는 정도(0~1, 0.7 부터는 금속)도 준다 */
+export type Paint = string | { readonly color: string; readonly gloss: number };
+/** 둥근 구멍 */
+export type Hole = { x: Span; y: Span; radius: number };
 
 /** 도형을 모아 하나로 합친다. 합치지 않으면 도형마다 따로 그려 느려진다(ARCHITECTURE 4.5). */
 export function merge(geometries: THREE.BufferGeometry[]): THREE.BufferGeometry {
@@ -12,11 +16,16 @@ export function merge(geometries: THREE.BufferGeometry[]): THREE.BufferGeometry 
   return merged;
 }
 
+/** 이보다 작게 깎은 모서리는 둥근 정도가 보이지 않아 한 번만 꺾는다 */
+const SMALL_RADIUS = 0.04;
+
 /** 색이 다른 도형을 한 번에 그리려고 색을 꼭짓점에 넣어 모은다. */
 export class Parts {
   private readonly list: THREE.BufferGeometry[] = [];
+  private readonly glosses: number[] = [];
 
-  add(geometry: THREE.BufferGeometry, color: string): this {
+  add(geometry: THREE.BufferGeometry, paint: Paint): this {
+    const { color, gloss } = typeof paint === "string" ? { color: paint, gloss: 0 } : paint;
     const g = geometry.index ? geometry.toNonIndexed() : geometry;
     const count = g.attributes.position.count;
     const rgb = new THREE.Color(color).toArray();
@@ -25,24 +34,40 @@ export class Parts {
     g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
     g.deleteAttribute("uv");
     this.list.push(g);
+    this.glosses.push(gloss);
     return this;
   }
 
   /** 마주 보는 두 꼭짓점으로 상자를 놓는다. 축마다 어느 쪽을 먼저 써도 된다 */
-  box([x0, x1]: Span, [y0, y1]: Span, [z0, z1]: Span, color: string, radius = 0): this {
+  box([x0, x1]: Span, [y0, y1]: Span, [z0, z1]: Span, color: Paint, radius = 0): this {
     const w = Math.abs(x1 - x0), h = Math.abs(y1 - y0), d = Math.abs(z1 - z0);
     const g = radius
-      ? new RoundedBoxGeometry(w, h, d, 3, Math.min(radius, w / 2.01, h / 2.01, d / 2.01))
+      ? new RoundedBoxGeometry(w, h, d, radius < SMALL_RADIUS ? 1 : 3, Math.min(radius, w / 2.01, h / 2.01, d / 2.01))
       : new THREE.BoxGeometry(w, h, d);
     return this.add(g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), color);
   }
 
-  pole(x: number, [y0, y1]: Span, z: number, radius: number, color: string): this {
+  /** 옆에서 본 모양을 길이 방향으로 늘인다. 모양의 점은 [z, y] */
+  prism([x0, x1]: Span, profile: readonly Span[], color: Paint): this {
+    const shape = new THREE.Shape(profile.map(([z, y]) => new THREE.Vector2(-z, y)));
+    const g = new THREE.ExtrudeGeometry(shape, { depth: x1 - x0, bevelEnabled: false });
+    return this.add(g.rotateY(Math.PI / 2).translate(x0, 0, 0), color);
+  }
+
+  /** 둥근 구멍이 뚫린 판. `radius` 는 판의 바깥 모서리 */
+  frame([x0, x1]: Span, [y0, y1]: Span, [z0, z1]: Span, hole: Hole, color: Paint, radius = 0): this {
+    const shape = roundedRect(new THREE.Shape(), [x0, x1], [y0, y1], radius);
+    shape.holes.push(roundedRect(new THREE.Path(), hole.x, hole.y, hole.radius));
+    const g = new THREE.ExtrudeGeometry(shape, { depth: Math.abs(z1 - z0), bevelEnabled: false, curveSegments: 5 });
+    return this.add(g.translate(0, 0, Math.min(z0, z1)), color);
+  }
+
+  pole(x: number, [y0, y1]: Span, z: number, radius: number, color: Paint): this {
     return this.add(new THREE.CylinderGeometry(radius, radius, y1 - y0, 10).translate(x, (y0 + y1) / 2, z), color);
   }
 
   /** 두 점을 잇는 막대 */
-  beam(from: Vector, to: Vector, radius: number, color: string, endRadius = radius): this {
+  beam(from: Vector, to: Vector, radius: number, color: Paint, endRadius = radius): this {
     const start = new THREE.Vector3(...from), end = new THREE.Vector3(...to);
     const way = end.clone().sub(start);
     const g = new THREE.CylinderGeometry(endRadius, radius, way.length(), 7);
@@ -52,15 +77,29 @@ export class Parts {
   }
 
   /** 아래와 위의 굵기가 다른 원기둥. 원점에 세운다 */
-  cone([y0, y1]: Span, bottom: number, top: number, color: string, sides = 18): this {
+  cone([y0, y1]: Span, bottom: number, top: number, color: Paint, sides = 18): this {
     return this.add(new THREE.CylinderGeometry(top, bottom, y1 - y0, sides).translate(0, (y0 + y1) / 2, 0), color);
   }
 
-  ball([x, y, z]: Vector, radius: number, color: string): this {
+  ball([x, y, z]: Vector, radius: number, color: Paint): this {
     return this.add(new THREE.SphereGeometry(radius, 8, 6).translate(x, y, z), color);
   }
 
+  /** 비치는 도형이 하나라도 있으면 비치는 정도도 꼭짓점에 넣는다 */
   build(): THREE.BufferGeometry {
+    if (this.glosses.some((gloss) => gloss > 0)) {
+      this.list.forEach((g, i) => {
+        g.setAttribute("gloss", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count).fill(this.glosses[i]), 1));
+      });
+    }
     return merge(this.list);
   }
+}
+
+function roundedRect<T extends THREE.Path>(path: T, [x0, x1]: Span, [y0, y1]: Span, r: number): T {
+  path.moveTo(x0 + r, y0).lineTo(x1 - r, y0).quadraticCurveTo(x1, y0, x1, y0 + r);
+  path.lineTo(x1, y1 - r).quadraticCurveTo(x1, y1, x1 - r, y1);
+  path.lineTo(x0 + r, y1).quadraticCurveTo(x0, y1, x0, y1 - r);
+  path.lineTo(x0, y0 + r).quadraticCurveTo(x0, y0, x0 + r, y0);
+  return path;
 }

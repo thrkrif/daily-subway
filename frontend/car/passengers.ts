@@ -1,8 +1,10 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { Figure } from "./figure";
+import type { InsideMaterials } from "./insideMaterial";
 import { merge, Parts } from "./parts";
 import { hash, hashText } from "./random";
+import { buildContactShadow, createSoftShadowMaterial } from "./softShadow";
 
 export type Passengers = {
   group: THREE.Group;
@@ -18,24 +20,33 @@ const SHOES = "#f1f1ee";
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** 승객을 몸의 부분마다 한 번에 모두 그린다. 승객이 늘어도 그리는 횟수는 그대로다(ARCHITECTURE 4.5). */
-export function createPassengers(lit: THREE.Material): Passengers {
+export function createPassengers(inside: InsideMaterials): Passengers {
   const group = new THREE.Group();
   const geometries = buildBody();
   const names = Object.keys(geometries) as PartName[];
-  const paint = new THREE.MeshLambertMaterial();
   const rig = createRig();
   const zero = () => Object.fromEntries(names.map((name) => [name, 0])) as Record<PartName, number>;
   let figures: readonly Figure[] = [];
   let sways: number[] = [];
   let capacity = 32;
   let meshes = allocate();
+  const contactGeometry = buildContactShadow(), contactMaterial = createSoftShadowMaterial();
+  let contacts = allocateContacts();
+
+  function allocateContacts() {
+    const mesh = new THREE.InstancedMesh(contactGeometry, contactMaterial, capacity);
+    mesh.frustumCulled = false;
+    mesh.count = 0;
+    group.add(mesh);
+    return mesh;
+  }
 
   function allocate() {
     group.clear();
     return Object.fromEntries(
       names.map((name) => {
         const count = capacity * (PAIRED.includes(name) ? 2 : 1);
-        const mesh = new THREE.InstancedMesh(geometries[name], name === "face" ? lit : paint, count);
+        const mesh: THREE.InstancedMesh = new THREE.InstancedMesh(geometries[name], name === "face" ? inside.painted : inside.plain, count);
         mesh.castShadow = !NO_SHADOW.includes(name);
         mesh.receiveShadow = true;
         mesh.frustumCulled = false;
@@ -53,9 +64,11 @@ export function createPassengers(lit: THREE.Material): Passengers {
       sways = next.map((figure) => hash(hashText(figure.id), 8) * 6);
       if (next.length > capacity) {
         capacity = next.length * 2;
-        Object.values(meshes).forEach((mesh) => mesh.dispose());
+        for (const mesh of [...Object.values(meshes), contacts]) mesh.dispose();
         meshes = allocate();
+        contacts = allocateContacts();
       }
+      contacts.count = next.length;
       const used = zero();
       const color = new THREE.Color();
       const add = (name: PartName, value: string) => meshes[name].setColorAt(used[name]++, color.set(value));
@@ -85,6 +98,7 @@ export function createPassengers(lit: THREE.Material): Passengers {
       figures.forEach((figure, i) => {
         rig.root.scale.setScalar(isHidden?.(figure) ? 0 : 1);
         poseRig(rig, figure, time, sways[i]);
+        contacts.setMatrixAt(i, placeContact(figure, rig.root.scale.x));
         put("skull", rig.head);
         put("face", rig.head);
         put(figure.look.hairStyle, rig.head);
@@ -98,9 +112,17 @@ export function createPassengers(lit: THREE.Material): Passengers {
           put("shoe", rig.shins[side]);
         }
       });
-      for (const name of names) meshes[name].instanceMatrix.needsUpdate = true;
+      for (const mesh of [...Object.values(meshes), contacts]) mesh.instanceMatrix.needsUpdate = true;
     },
   };
+}
+
+/** 앉으면 그림자가 방석 위로 올라간다 */
+const CUSHION_TOP = 0.39;
+const contact = new THREE.Matrix4();
+function placeContact({ x, z, seated }: Figure, visible: number) {
+  const size = visible * mix(1, 0.86, seated);
+  return contact.makeScale(size, 1, size).setPosition(x, mix(0.014, CUSHION_TOP, seated), z);
 }
 
 type Rig = ReturnType<typeof createRig>;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { CEILING, HALF_LENGTH, HALF_WIDTH, POLE_Z, toWorldX, windowsNear } from "./layout";
+import { CEILING, HALF_LENGTH, HALF_WIDTH, HEADER, POLE_Z, toWorldX, windowsNear } from "./layout";
 import { createOrbit, cutawayPose, drag, followPose, hiddenWalls, windowPose, zoom } from "./view";
 
 const me = { x: toWorldX(13), z: 0, seated: 0 };
@@ -49,6 +49,20 @@ test("통로에 서 있으면 등 뒤의 카메라가 의자 옆 기둥 뒤로 �
     const { position } = followPose({ yaw, pitch: 0.2, zoom: 1.8 }, me, 16 / 9);
 
     expect(Math.abs(position.z)).toBeLessThan(POLE_Z);
+  }
+});
+
+test("앉아서 올려다보거나 내려다봐도 창문 위로 기울어 나온 면을 뚫지 않는다", () => {
+  for (const z of [1.72, -1.72, 1.2]) {
+    for (let yaw = 0; yaw < 6.3; yaw += 0.1) {
+      for (const pitch of [0.2, 0.5, 0.75]) {
+        const { position } = followPose({ yaw, pitch, zoom: 1.8 }, { x: toWorldX(14), z, seated: 1 }, 1.5);
+
+        const rise = Math.max(0, (position.y - HEADER.bottom) / (CEILING - HEADER.bottom));
+        const depth = position.y < HEADER.bottom ? 0 : HEADER.bottomDepth + (HEADER.topDepth - HEADER.bottomDepth) * rise;
+        expect(HALF_WIDTH - Math.abs(position.z), `z ${z}, yaw ${yaw}, pitch ${pitch}`).toBeGreaterThan(depth + 0.05);
+      }
+    }
   }
 });
 
