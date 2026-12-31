@@ -1,11 +1,14 @@
 import * as THREE from "three";
 import type { LoopLine } from "@/lines/lines";
 import type { Cabin } from "./cabin";
-import { createCarBody } from "./carBody";
+import { createCarBody, DOOR_TRAVEL } from "./carBody";
 import { watchControls } from "./controls";
 import type { Figure } from "./figure";
 import type { Spot } from "./floor";
 import { seatSpot } from "./layout";
+import { createLight } from "./light";
+import { createOutside } from "./outside/outside";
+import { PALETTES, phaseAt, type Phase } from "./outside/phase";
 import { createPassengers } from "./passengers";
 import { createServerClock, type ServerClock } from "./serverClock";
 import { SIGN_FONT } from "./sign";
@@ -15,11 +18,15 @@ import { createOrbit, cutawayPose, drag, followPose, hiddenWalls, zoom, type Orb
 /** 화질. "light" 는 해상도를 낮추고 그림자를 뺀다 */
 export type Quality = "high" | "light";
 
+/** 창밖의 시간대. "auto" 는 지금 서울의 시간대 */
+export type TimeOfDay = "auto" | Phase;
+
 export type Measure = { fps: number; triangles: number; calls: number };
 
 export type CarEngine = {
   setView(view: ViewMode): void;
   setQuality(quality: Quality): void;
+  setTimeOfDay(timeOfDay: TimeOfDay): void;
   dispose(): void;
 };
 
@@ -40,7 +47,6 @@ export function canDraw3d(): boolean {
   return context !== null;
 }
 
-const SKY = "#d3eaf6";
 const VIEW_CHANGE_SECONDS = 0.8;
 const FLOOR = new THREE.Plane(new THREE.Vector3(0, 1, 0));
 
@@ -51,9 +57,9 @@ const mixPoint = (a: Point, b: Point, t: number): Point => ({ x: mix(a.x, b.x, t
 export function createCarEngine({ canvas, line, cabin, clock = createServerClock(), onMeasure }: EngineOptions): CarEngine {
   const renderer = createRenderer(canvas);
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(SKY);
-  scene.fog = new THREE.Fog(SKY, 40, 160);
-  const camera = new THREE.PerspectiveCamera(39, 1, 0.1, 300);
+  const fog = new THREE.Fog("#ffffff", 110, 560);
+  scene.fog = fog;
+  const camera = new THREE.PerspectiveCamera(39, 1, 0.1, 700);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   const lit = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -62,9 +68,10 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
   const light = createLight();
   const myMark = createMark(0.27, 0.32, "#2fa85a");
   const goalMark = createMark(0.12, 0.17, "#1f7a3f");
-  scene.add(body.group, passengers.group, light.group, myMark, goalMark, createGround());
-
   const trainClock = createTrainClock(line);
+  const outside = createOutside({ line, clock: trainClock, lit, doorTravel: DOOR_TRAVEL });
+  scene.add(outside.group, body.group, passengers.group, light.group, myMark, goalMark);
+
   const orbits: Record<ViewMode, Orbit> = { cutaway: createOrbit("cutaway"), follow: createOrbit("follow") };
   let view: ViewMode = "cutaway";
   let drawn: Cabin["figures"] | null = null;
@@ -75,6 +82,10 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
   let change: { from: Pose; progress: number } | null = null;
   let lean = 0;
   let lastSpeed: number | null = null;
+  let timeOfDay: TimeOfDay = "auto";
+  let phase: Phase | null = null;
+  /** "동작 줄이기" 설정일 때 멈춰 둔 창밖. 역에 설 때만 바꾼다 */
+  let stillTrack: number | null = null;
 
   const raycaster = new THREE.Raycaster();
   const stopControls = watchControls(canvas, {
@@ -157,15 +168,37 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     body.swingStraps(time, lean, still ? 0 : train.speed / MAX_SPEED);
   }
 
+  function setPhase(next: Phase) {
+    if (next === phase) return;
+    phase = next;
+    const palette = PALETTES[next];
+    outside.setPhase(next);
+    light.setPalette(palette);
+    body.setGlass(palette.glass);
+    fog.color.set(palette.sky.low);
+  }
+
+  function moveOutside(train: TrainState, time: number, dt: number) {
+    if (!reducedMotion.matches) stillTrack = null;
+    else if (stillTrack === null || train.phase === "dwell") stillTrack = train.track;
+    const track = stillTrack ?? train.track;
+    outside.update(train, track, { camera, view, time: stillTrack === null ? time : 0, dt, pixelRatio: renderer.getPixelRatio() });
+    light.setSunlight(outside.sunlight(track), dt);
+  }
+
   let last = performance.now();
   let measuredAt = last;
   let frames = 0;
   renderer.setAnimationLoop((now: number) => {
     const dt = Math.min(0.05, Math.max(0, now - last) / 1000);
     last = now;
-    moveTrain(trainClock.at(clock.now()), now / 1000, dt);
+    const epoch = clock.now();
+    const train = trainClock.at(epoch);
+    setPhase(timeOfDay === "auto" ? phaseAt(epoch) : timeOfDay);
+    moveTrain(train, now / 1000, dt);
     movePassengers(now / 1000, dt);
     moveCamera(cabin.figures[0], dt);
+    moveOutside(train, now / 1000, dt);
     renderer.render(scene, camera);
 
     frames++;
@@ -177,11 +210,15 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
     }
   });
 
-  body.repaintSigns();
+  const repaintSigns = () => {
+    body.repaintSigns();
+    outside.repaintSigns();
+  };
+  repaintSigns();
   let disposed = false;
-  document.fonts.load(`800 40px ${SIGN_FONT}`, "이번 다음 역은 내릴 때는").then(
+  document.fonts.load(`800 40px ${SIGN_FONT}`, `이번 다음 역은 내릴 때는 ${line.stations.join("")}`).then(
     () => {
-      if (!disposed) body.repaintSigns();
+      if (!disposed) repaintSigns();
     },
     () => {},
   );
@@ -202,11 +239,15 @@ export function createCarEngine({ canvas, line, cabin, clock = createServerClock
       light.castShadow(quality === "high");
       resize();
     },
+    setTimeOfDay(next) {
+      timeOfDay = next;
+    },
     dispose() {
       disposed = true;
       renderer.setAnimationLoop(null);
       resizeObserver.disconnect();
       stopControls();
+      outside.dispose();
       disposeScene(scene);
       renderer.dispose();
     },
@@ -220,44 +261,10 @@ function createRenderer(canvas: HTMLCanvasElement) {
   return renderer;
 }
 
-function createLight() {
-  const group = new THREE.Group();
-  const sun = new THREE.DirectionalLight("#fff3dc", 2.1);
-  const width = 28;
-  sun.castShadow = true;
-  Object.assign(sun.shadow.camera, { left: -width / 2, right: width / 2, top: 6, bottom: -6, near: 1, far: 30 });
-  sun.shadow.mapSize.set(2048, 1024);
-  sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.02;
-  group.add(new THREE.HemisphereLight("#ffffff", "#e4dfd6", 2.7), sun, sun.target);
-  return {
-    group,
-    /** 그림자는 보고 있는 곳 둘레에만 만든다. 그림자 한 점 크기로 끊어 옮겨 떨리지 않게 한다 */
-    follow(x: number) {
-      const texel = width / sun.shadow.mapSize.width;
-      const snapped = Math.round(x / texel) * texel;
-      sun.position.set(snapped - 5, 9.4, -10.5);
-      sun.target.position.set(snapped, 0, 0);
-    },
-    castShadow(on: boolean) {
-      sun.castShadow = on;
-    },
-  };
-}
-
 /** 바닥에 그리는 고리. 내 자리와 걸어가는 곳을 알린다 */
 function createMark(inner: number, outer: number, color: string) {
   const material = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false });
   return new THREE.Mesh(new THREE.RingGeometry(inner, outer, 32).rotateX(-Math.PI / 2), material);
-}
-
-/** 그 높이의 평면에서 화면의 점이 가리키는 자리 */
-
-/** 창밖은 T-018 에서 만든다. 그때까지 객차가 떠 보이지 않게 바닥만 둔다 */
-function createGround() {
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#a3b09c" }));
-  ground.position.y = -1.56;
-  return ground;
 }
 
 function guideText({ phase, nextStation, secondsToArrival }: TrainState, stations: readonly string[]) {
@@ -268,7 +275,7 @@ function guideText({ phase, nextStation, secondsToArrival }: TrainState, station
 function disposeScene(scene: THREE.Scene) {
   scene.traverse((object) => {
     if (object instanceof THREE.InstancedMesh || object instanceof THREE.DirectionalLight) object.dispose();
-    if (!(object instanceof THREE.Mesh)) return;
+    if (!(object instanceof THREE.Mesh || object instanceof THREE.Points)) return;
     object.geometry.dispose();
     for (const material of [object.material, object.userData.material].flat()) {
       material?.map?.dispose();
