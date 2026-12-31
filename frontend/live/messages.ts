@@ -12,6 +12,8 @@ export type Passenger = {
   y: number;
   angle: number;
   seat: number | null;
+  /** 창밖을 보는 중 */
+  watching: boolean;
 };
 export type Move = Pick<Passenger, "passengerId" | "x" | "y" | "angle" | "seat">;
 
@@ -20,6 +22,7 @@ export type ServerMessage =
   | { type: "joined"; passenger: Passenger }
   | { type: "left"; passengerId: string }
   | { type: "moves"; items: Move[] }
+  | { type: "watching"; passengerId: string; on: boolean }
   | { type: "renamed"; passengerId: string; publicId: string; name: string }
   | ({ type: "chat"; passengerId: string | null } & ChatLine)
   | { type: "chatCleared" }
@@ -30,6 +33,7 @@ export type ClientMessage =
   | { type: "join"; room: string; resumeKey?: string }
   | { type: "move"; x: number; y: number; angle: number }
   | { type: "sit"; seat: number }
+  | { type: "watch"; on: boolean }
   | { type: "leave" }
   | { type: "ping" };
 

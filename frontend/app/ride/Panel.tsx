@@ -68,8 +68,8 @@ function People({ carNumber, myName, people, me, blocked, onInvite }: Omit<Props
       {me}
       <ul className={styles.people}>
         <li><span className={styles.name}>{myName ? `${myName} (나)` : "나"}</span><span className={styles.where}>{carNumber}호차</span></li>
-        {people.map(({ id, name, carNumber: car }) => (
-          <li key={id}><span className={styles.name}>{name}</span><span className={styles.where}>{car}호차</span></li>
+        {people.map(({ id, name, carNumber: car, watching }) => (
+          <li key={id}><span className={styles.name}>{name}</span><span className={styles.where}>{watching && "창밖 구경 중 · "}{car}호차</span></li>
         ))}
       </ul>
       {people.length === 0 && (

@@ -17,6 +17,8 @@ export type Person = {
   publicId: string | null;
   name: string;
   carNumber: number;
+  /** 창밖을 보는 중 */
+  watching: boolean;
 };
 
 type Options = {
@@ -25,6 +27,8 @@ type Options = {
   alone: boolean;
   cabin: RefObject<Cabin | null>;
   clock: ServerClock;
+  /** 내가 창밖을 보는 중 */
+  watching: boolean;
   /** 탔다. 다시 연결했을 때도 부른다 */
   onAboard(): void;
   onChat(line: ChatLine, passengerId: string | null): void;
@@ -33,8 +37,9 @@ type Options = {
 };
 
 /** 방에 타서 다른 승객을 객차에 태우고, 내 움직임을 알린다 */
-export function useRoom({ room, alone, cabin, clock, onAboard, onChat, onChatCleared }: Options) {
+export function useRoom({ room, alone, cabin, clock, watching, onAboard, onChat, onChatCleared }: Options) {
   const live = useRef<LiveConnection>(null);
+  const watchingNow = useRef(watching);
   const [status, setStatus] = useState<LiveStatus | "connecting">("connecting");
   const [myId, setMyId] = useState<string | null>(null);
   const [myName, setMyName] = useState<string | null>(null);
@@ -63,6 +68,8 @@ export function useRoom({ room, alone, cabin, clock, onAboard, onChat, onChatCle
         reporter.reset();
       }
       myId = me.passengerId;
+      // 끊긴 동안 바뀌었거나, 창밖을 보다가 새로 고쳤다
+      if (me.watching !== watchingNow.current) live.current?.send({ type: "watch", on: watchingNow.current });
       const rest = others(message.passengers);
       car.setRiders(rest.map(toRider));
       setMyId(myId);
@@ -88,6 +95,8 @@ export function useRoom({ room, alone, cabin, clock, onAboard, onChat, onChatCle
           moves.forEach((move) => car.placeRider(toRider(move)));
           return setPeople((now) => moveCars(now, moves));
         }
+        case "watching":
+          return setPeople((now) => now.map((person) => (person.id === message.passengerId ? { ...person, watching: message.on } : person)));
         case "renamed":
           if (message.passengerId === myId) return setMyName(message.name);
           return setPeople((now) => now.map((person) => (person.id === message.passengerId ? { ...person, name: message.name } : person)));
@@ -115,13 +124,25 @@ export function useRoom({ room, alone, cabin, clock, onAboard, onChat, onChatCle
     };
   }, [room, alone, cabin, clock, onAboard, onChat, onChatCleared]);
 
+  useEffect(() => {
+    if (watchingNow.current === watching) return;
+    watchingNow.current = watching;
+    live.current?.send({ type: "watch", on: watching });
+  }, [watching]);
+
   const leave = useCallback(() => live.current?.leave(), []);
   return { status, myId, myName, people, leave };
 }
 
 /** 연결 통로에 있으면 몇 호차인지 정하지 않는다 */
 const carOf = ({ x }: Pick<Move, "x">) => carNumberAt(toWorldX(x));
-const toPerson = (passenger: Passenger): Person => ({ id: passenger.passengerId, publicId: passenger.publicId, name: passenger.name, carNumber: carOf(passenger) ?? 1 });
+const toPerson = (passenger: Passenger): Person => ({
+  id: passenger.passengerId,
+  publicId: passenger.publicId,
+  name: passenger.name,
+  carNumber: carOf(passenger) ?? 1,
+  watching: passenger.watching,
+});
 
 /** 칸을 옮긴 사람이 없으면 받은 배열을 그대로 돌려줘 화면을 다시 그리지 않는다 */
 function moveCars(people: readonly Person[], moves: readonly Move[]): readonly Person[] {

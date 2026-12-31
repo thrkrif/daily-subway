@@ -146,7 +146,7 @@ function Ride() {
 
   // 객차를 만든 뒤에 타야 하므로 위의 효과보다 아래에 둔다
   const { status, myId, myName, people: everyone, leave } = useRoom({
-    room: ROOM, alone: crowd !== null, cabin, clock, onAboard: refresh, onChat, onChatCleared: refresh,
+    room: ROOM, alone: crowd !== null, cabin, clock, watching: atWindow, onAboard: refresh, onChat, onChatCleared: refresh,
   });
 
   const people = useMemo(() => everyone.filter(({ publicId }) => !blocks.ids.has(publicId)), [everyone, blocks.ids]);
